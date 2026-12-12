@@ -9,10 +9,11 @@ enum Setting {
     static let announceSkipped = "announceSkipped"
     static let readerFontSize = "readerFontSize"
     static let lastBookID = "lastBookID"
+    static let showInspector = "showInspector"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
-            speed: 1.0, chapterPause: 1.5, announceSkipped: true, readerFontSize: 18.0,
+            speed: 1.0, chapterPause: 1.5, announceSkipped: true, readerFontSize: 18.0, showInspector: true,
         ])
     }
 }

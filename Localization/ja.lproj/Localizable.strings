@@ -23,9 +23,9 @@
 "Choose EPUB, Markdown or text files to add." = "追加する EPUB、Markdown、テキストファイルを選んでください。";
 "Lectern adds the books in this folder and checks it for new ones each time it opens." = "このフォルダ内のブックを追加し、起動するたびに新しいファイルがないか確認します。";
 
-/* Sidebar */
-"Library" = "ライブラリ";
-"All Books" = "すべてのブック";
+/* Book filter */
+"All" = "すべて";
+"Book Filter" = "ブックの絞り込み";
 "Unread" = "未読";
 "Reading" = "読書中";
 "Finished" = "読了";
@@ -33,6 +33,8 @@
 "Rescan" = "再スキャン";
 "Show in Finder" = "Finder に表示";
 "Remove Folder" = "フォルダを削除";
+"Folder Actions" = "フォルダの操作";
+"Lectern adds the books in these folders and checks them for new ones each time it opens. Removing a folder removes its books from the library." = "これらのフォルダ内のブックを追加し、起動するたびに新しいファイルがないか確認します。フォルダを削除すると、そのブックもライブラリから削除されます。";
 
 /* Book list */
 "Title or Author" = "タイトルまたは著者";
