@@ -62,7 +62,11 @@ echo "Built $APP"
 
 if [ "$1" = "--install" ]; then
     DEST=~/Applications/Lectern.app
-    osascript -e 'quit app "Lectern"' 2>/dev/null || true
+    if pgrep -x Lectern >/dev/null; then
+        osascript -e 'quit app "Lectern"' 2>/dev/null || true
+        # Wait for it to exit, or open would hand the new copy to the one still quitting.
+        for _ in $(seq 50); do pgrep -x Lectern >/dev/null || break; sleep 0.1; done
+    fi
     mkdir -p ~/Applications
     rm -rf "$DEST"
     ditto "$APP" "$DEST"
