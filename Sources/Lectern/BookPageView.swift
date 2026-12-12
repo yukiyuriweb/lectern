@@ -22,8 +22,8 @@ enum ReaderMode: String, CaseIterable {
         }
     }
 
-    /// Reading mode needs a book's own pages: an EPUB's, or Markdown rendered as HTML.
-    nonisolated static func available(for item: LibraryItem?) -> Bool { item?.format == .epub || item?.format == .markdown }
+    /// Reading mode shows an EPUB's own pages, Markdown rendered as HTML, or plain text's paragraphs.
+    nonisolated static func available(for item: LibraryItem?) -> Bool { item != nil }
 }
 
 /// Reading mode: loads the file again for its pages and shows the chapter being read.
@@ -52,7 +52,8 @@ struct BookPageView: View {
         }
         .task(id: item.id) {
             do {
-                package = try await Task.detached { [item] in
+                package = try await Task.detached { [item, content] in
+                    if item.format == .text { return ContentPages(content: content) as any PageSource }
                     guard let url = Importer.resolve(item) else { throw CocoaError(.fileNoSuchFile) }
                     let data = try Data(contentsOf: url)
                     if item.format == .markdown {
@@ -108,6 +109,7 @@ struct BookWebView: NSViewRepresentable {
         webView.allowsBackForwardNavigationGestures = true
         webView.setValue(false, forKey: "drawsBackground")
         webView.onKeyDown = { [weak coordinator] in coordinator?.handleKey($0) ?? false }
+        webView.onMenu = { [weak coordinator] menu in coordinator?.addMenuItems(to: menu) }
         coordinator.webView = webView
         return webView
     }
@@ -147,6 +149,8 @@ struct BookWebView: NSViewRepresentable {
         private var atTop = true
         private var atBottom = true
         private var focused = false
+        /// The text where the page was last right-clicked.
+        private var contextText = ""
 
         init(package: any PageSource, content: BookContent, player: Player) {
             self.package = package
@@ -208,6 +212,16 @@ struct BookWebView: NSViewRepresentable {
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.frameInfo.isMainFrame, let body = message.body as? [String: Any] else { return }
+            switch body["kind"] as? String {
+            case "start":
+                readAloud(from: body["text"] as? String ?? "")
+                return
+            case "context":
+                contextText = body["text"] as? String ?? ""
+                return
+            default:
+                break
+            }
             atTop = body["top"] as? Bool ?? true
             atBottom = body["bottom"] as? Bool ?? true
             guard body["user"] as? Bool == true, !isPlaying, let spineIndex else { return }
@@ -226,6 +240,36 @@ struct BookWebView: NSViewRepresentable {
             if let known, known == position { return }
             known = position
             player.jump(chapter: position.0, sentence: position.1)
+        }
+
+        // MARK: Reading aloud from a sentence
+
+        /// The chapter shown, if the page is one of the book's chapters.
+        private var shownChapter: Int? {
+            guard let spineIndex else { return nil }
+            return content.chapters.firstIndex { $0.source == package.spine[spineIndex] }
+        }
+
+        /// Starts reading aloud at the sentence double-clicked, or right-clicked.
+        private func readAloud(from text: String) {
+            guard let chapter = shownChapter,
+                  let sentence = ReadingSync.sentence(atText: text, in: content.chapters[chapter], startingNext: false)
+            else { return }
+            player.jump(chapter: chapter, sentence: sentence)
+            player.play()
+        }
+
+        func addMenuItems(to menu: NSMenu) {
+            guard shownChapter != nil, !contextText.isEmpty else { return }
+            let item = NSMenuItem(title: String(localized: "Read Aloud from Here"), action: #selector(readAloudFromMenu), keyEquivalent: "")
+            item.target = self
+            item.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)
+            menu.insertItem(item, at: 0)
+            menu.insertItem(.separator(), at: 1)
+        }
+
+        @objc private func readAloudFromMenu() {
+            readAloud(from: contextText)
         }
 
         // MARK: Keys
@@ -290,6 +334,12 @@ struct BookWebView: NSViewRepresentable {
 /// Lets the coordinator handle page keys before the web view scrolls.
 final class PageWebView: WKWebView {
     var onKeyDown: ((NSEvent) -> Bool)?
+    var onMenu: ((NSMenu) -> Void)?
+
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        super.willOpenMenu(menu, with: event)
+        onMenu?(menu)
+    }
 
     override func keyDown(with event: NSEvent) {
         if onKeyDown?(event) != true { super.keyDown(with: event) }

@@ -22,8 +22,10 @@ public enum ReadingSync {
         String(text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }.map(Character.init))
     }
 
-    /// The sentence that a run of page text (from the top of the visible page) starts in.
-    public static func sentence(atText text: String, in chapter: Chapter) -> Int? {
+    /// The sentence that a run of page text starts in. For the top of the visible page
+    /// (`startingNext`), a sentence whose start has scrolled away gives way to the next one; for a
+    /// click, the sentence clicked is the one.
+    public static func sentence(atText text: String, in chapter: Chapter, startingNext: Bool = true) -> Int? {
         let snippet = normalize(text)
         guard !snippet.isEmpty else { return nil }
         let (joined, starts) = index(chapter)
@@ -34,7 +36,7 @@ public enum ReadingSync {
             let sentence = (starts.lastIndex { $0 <= offset }) ?? 0
             // The top line began with the end of a sentence whose start has scrolled away: the
             // position is the next sentence, if it starts in the text the page sent.
-            if offset > starts[sentence], sentence + 1 < starts.count, starts[sentence + 1] - offset < snippet.utf16.count {
+            if startingNext, offset > starts[sentence], sentence + 1 < starts.count, starts[sentence + 1] - offset < snippet.utf16.count {
                 return sentence + 1
             }
             return sentence

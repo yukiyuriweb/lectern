@@ -418,3 +418,39 @@ public final class MarkdownPages: PageSource, @unchecked Sendable {
         }
     }
 }
+
+/// Read mode for plain text, which has no markup of its own: a page per chapter, made from the
+/// parsed headings and paragraphs, so the page and the sentences match exactly.
+public final class ContentPages: PageSource, @unchecked Sendable {
+    public let spine: [String]
+    private let bodies: [String]
+
+    public init(content: BookContent) {
+        bodies = content.chapters.map { chapter in
+            chapter.blocks.compactMap { block -> String? in
+                let text = block.sentences.enumerated().map { i, sentence in
+                    sentence + (i + 1 < block.sentences.count ? TextRules.separator(after: sentence) : "")
+                }.joined()
+                switch block.kind {
+                case .heading: return "<h2>" + MarkdownPages.escape(text) + "</h2>"
+                case .paragraph: return "<p>" + MarkdownPages.escape(text) + "</p>"
+                case .code, .table: return nil
+                }
+            }.joined(separator: "\n")
+        }
+        spine = bodies.indices.map(MarkdownPages.pagePath)
+    }
+
+    public func resource(at url: URL) throws -> (data: Data, mimeType: String) {
+        guard let path = EPUBPackage.entryPath(url), let index = spine.firstIndex(of: path) else {
+            throw CocoaError(.fileReadNoSuchFile)
+        }
+        let html = """
+        <!DOCTYPE html>
+        <html><head><meta charset="utf-8"><style>\(MarkdownPages.style)</style></head><body>
+        \(bodies[index])
+        </body></html>
+        """
+        return (Data(html.utf8), "text/html")
+    }
+}
