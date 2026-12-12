@@ -44,7 +44,7 @@ nonisolated enum Importer {
         let cached = Storage.cacheDirectory(for: item.id).appending(path: "content.json")
         // Caches written before chapters recorded their page lack it, which reading mode needs.
         if let content = Storage.load(BookContent.self, from: cached),
-           !ReaderMode.available(for: item) || content.chapters.allSatisfy({ $0.source != nil }) {
+           content.chapters.allSatisfy({ $0.source != nil }) {
             return content
         }
         guard let url = resolve(item) else { throw CocoaError(.fileNoSuchFile) }

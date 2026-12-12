@@ -51,20 +51,11 @@
 "Couldn't open “%@”: %@" = "“%1$@”を開けませんでした: %2$@";
 
 /* Reader */
-"Listen" = "聴く";
-"Read" = "読む";
-"Mode" = "モード";
-"Listen or Read" = "聴く／読む";
-"Read shows the pages of EPUB and Markdown books" = "「読む」では EPUB と Markdown のページを表示します";
 "Couldn't Show the Book" = "ブックを表示できません";
 "No Book Open" = "ブックが開かれていません";
-"Double-click a book to start listening." = "ブックをダブルクリックすると読み上げが始まります。";
-"Code not read aloud" = "コード（読み上げません）";
-"Table not read aloud" = "表（読み上げません）";
+"Double-click a book to open it." = "ブックをダブルクリックすると開きます。";
 "Speed" = "速度";
 "Sleep Timer" = "スリープタイマー";
-"Stops at %@" = "%@ に停止";
-"Stops at the end of this chapter" = "この章の終わりで停止";
 "Turn Off" = "オフにする";
 "15 Minutes" = "15分";
 "30 Minutes" = "30分";

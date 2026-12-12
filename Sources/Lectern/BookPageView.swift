@@ -3,29 +3,6 @@ import LecternCore
 import SwiftUI
 import WebKit
 
-/// Listen shows the parsed text that is read aloud; Read shows an EPUB's own pages, with its
-/// images, tables, equations and styles. Both follow the same reading position.
-enum ReaderMode: String, CaseIterable {
-    case listen, read
-
-    var label: LocalizedStringKey {
-        switch self {
-        case .listen: "Listen"
-        case .read: "Read"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .listen: "headphones"
-        case .read: "book"
-        }
-    }
-
-    /// Reading mode shows an EPUB's own pages, Markdown rendered as HTML, or plain text's paragraphs.
-    nonisolated static func available(for item: LibraryItem?) -> Bool { item != nil }
-}
-
 /// Reading mode: loads the file again for its pages and shows the chapter being read.
 struct BookPageView: View {
     @Environment(Player.self) private var player
