@@ -39,7 +39,7 @@ struct ReaderView: View {
                 }
                 .pickerStyle(.segmented)
                 .disabled(!ReaderMode.available(for: player.item))
-                .help(ReaderMode.available(for: player.item) ? "Listen or Read" : "Read shows the pages of EPUB books")
+                .help(ReaderMode.available(for: player.item) ? "Listen or Read" : "Read shows the pages of EPUB and Markdown books")
             }
             PlayerToolbar(showInspector: $showInspector)
         }

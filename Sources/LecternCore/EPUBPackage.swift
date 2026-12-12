@@ -9,6 +9,10 @@ public final class EPUBPackage: @unchecked Sendable {
 
     /// The documents in reading order (the linear items of the spine), as paths in the archive.
     public let spine: [String]
+    public let title: String?
+    public let authors: [String]
+    /// The cover image's path in the archive, if the package names one.
+    public let cover: String?
     let archive: ZipArchive
     let opf: XMLDocument
     let opfURL: URL
@@ -42,6 +46,24 @@ public final class EPUBPackage: @unchecked Sendable {
         spine = EPUBParser.elements(opf, "itemref").filter { EPUBParser.attr($0, "linear") != "no" }
             .compactMap { EPUBParser.attr($0, "idref").flatMap { manifest[$0]?.url }.flatMap(Self.entryPath) }
         guard !spine.isEmpty else { throw EPUBParser.EPUBError.notEPUB }
+
+        title = EPUBParser.elements(opf, "title").map(EPUBParser.text).first { !$0.isEmpty }
+        authors = EPUBParser.elements(opf, "creator").map(EPUBParser.text).filter { !$0.isEmpty }
+
+        // EPUB 3 marks the cover item; EPUB 2 names it in <meta name="cover" content="id">
+        // (some books put the href there instead). Failing both, an image called "cover".
+        let images = manifest.filter { $0.value.type.hasPrefix("image/") && $0.value.type != "image/svg+xml" }
+        let coverMeta = EPUBParser.elements(opf, "meta").first { EPUBParser.attr($0, "name") == "cover" }
+            .flatMap { EPUBParser.attr($0, "content") }
+        let opfURL = opfURL
+        let coverURL = images.values.first { $0.properties.contains("cover-image") }?.url
+            ?? coverMeta.flatMap { images[$0]?.url ?? EPUBParser.resolve($0, against: opfURL) }.flatMap { url in
+                images.values.contains { $0.url == url } ? url : nil
+            }
+            ?? images.sorted { $0.key < $1.key }.first {
+                $0.key.lowercased().contains("cover") || $0.value.url.lastPathComponent.lowercased().contains("cover")
+            }?.value.url
+        cover = coverURL.flatMap(Self.entryPath)
     }
 
     /// The file at a `lectern-epub://book/` URL, with its MIME type.
@@ -71,7 +93,7 @@ public final class EPUBPackage: @unchecked Sendable {
         }
     }
 
-    private static func mimeType(forExtension ext: String) -> String {
+    static func mimeType(forExtension ext: String) -> String {
         switch ext.lowercased() {
         case "xhtml", "xht": "application/xhtml+xml"
         case "html", "htm": "text/html"

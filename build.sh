@@ -57,6 +57,56 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
+# Quick Look extensions: the preview (Space in Finder) and the Finder thumbnail (the cover).
+# Built with swiftc rather than SwiftPM, because an .appex starts at _NSExtensionMain, not main.
+# They read EPUBs with LecternCore's sources, compiled into each extension.
+build_extension() {  # <name> <bundle id> <extension point> <principal class> <extra attributes> <sources...>
+    NAME=$1 ID=$2 POINT=$3 CLASS=$4 ATTRIBUTES=$5
+    shift 5
+    EXT="$APP/Contents/PlugIns/$NAME.appex"
+    mkdir -p "$EXT/Contents/MacOS" "$EXT/Contents/Resources"
+    swiftc -O -parse-as-library -application-extension -module-name "$NAME" \
+        -target "$(uname -m)-apple-macos26.0" \
+        -Xlinker -e -Xlinker _NSExtensionMain \
+        Sources/LecternCore/*.swift "$@" -o "$EXT/Contents/MacOS/$NAME"
+    cp -R Localization/*.lproj "$EXT/Contents/Resources/"
+    cat > "$EXT/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>$NAME</string>
+    <key>CFBundleDisplayName</key><string>Lectern</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleIdentifier</key><string>$ID</string>
+    <key>CFBundleExecutable</key><string>$NAME</string>
+    <key>CFBundlePackageType</key><string>XPC!</string>
+    <key>CFBundleShortVersionString</key><string>0.1</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
+    <key>NSExtension</key>
+    <dict>
+        <key>NSExtensionPointIdentifier</key><string>$POINT</string>
+        <key>NSExtensionPrincipalClass</key><string>$NAME.$CLASS</string>
+        <key>NSExtensionAttributes</key>
+        <dict>
+            <key>QLSupportedContentTypes</key><array><string>org.idpf.epub-container</string></array>
+            $ATTRIBUTES
+        </dict>
+    </dict>
+</dict>
+</plist>
+PLIST
+    codesign --force --sign - --entitlements Extensions/Extension.entitlements "$EXT"
+}
+build_extension LecternPreview local.lectern.preview com.apple.quicklook.preview PreviewProvider \
+    '<key>QLIsDataBasedPreview</key><true/><key>QLSupportsSearchableItems</key><false/>' \
+    Extensions/Preview/*.swift
+build_extension LecternThumbnail local.lectern.thumbnail com.apple.quicklook.thumbnail ThumbnailProvider \
+    '<key>QLThumbnailMinimumDimension</key><integer>0</integer>' \
+    Extensions/Thumbnail/*.swift
+
+# Sign the app last: its signature covers the already-signed extensions.
 codesign --force --sign - "$APP"
 echo "Built $APP"
 

@@ -67,6 +67,10 @@ struct ReadingSyncTests {
         #expect(book.content.chapters.map(\.source) == ["OEBPS/text/one.xhtml", "OEBPS/text/two.xhtml"])
         let package = try EPUBPackage(data: epub)
         #expect(package.spine == ["OEBPS/cover.xhtml", "OEBPS/text/one.xhtml", "OEBPS/text/two.xhtml"])
+        #expect(package.title == "Test")
+        #expect(package.authors == ["A. Writer"])
+        #expect(package.cover == "OEBPS/c.jpg")
+        #expect(book.cover == Data("jpeg".utf8))
         let resource = try package.resource(at: EPUBPackage.url(forEntry: "OEBPS/text/two.xhtml"))
         #expect(resource.mimeType == "application/xhtml+xml")
         #expect(String(decoding: resource.data, as: UTF8.self).contains("Two."))
@@ -78,11 +82,11 @@ enum TestEPUB {
     static func make(documents: [(String, String)]) -> Data {
         let items = documents.enumerated().map { i, doc in
             #"<item id="d\#(i)" href="\#(doc.0)" media-type="application/xhtml+xml"/>"#
-        }.joined()
+        }.joined() + #"<item id="c" href="c.jpg" media-type="image/jpeg" properties="cover-image"/>"#
         let refs = documents.indices.map { #"<itemref idref="d\#($0)"/>"# }.joined()
         let opf = """
         <?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0">\
-        <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Test</dc:title><dc:language>en</dc:language></metadata>\
+        <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Test</dc:title><dc:creator>A. Writer</dc:creator><dc:language>en</dc:language></metadata>\
         <manifest>\(items)</manifest><spine>\(refs)</spine></package>
         """
         let container = """
@@ -90,7 +94,7 @@ enum TestEPUB {
         <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
         """
         var files = [("mimetype", "application/epub+zip"), ("META-INF/container.xml", container), ("OEBPS/content.opf", opf)]
-        files += documents.map { ("OEBPS/" + $0.0, $0.1) }
+        files += documents.map { ("OEBPS/" + $0.0, $0.1) } + [("OEBPS/c.jpg", "jpeg")]
         return zip(files.map { ($0.0, Data($0.1.utf8)) })
     }
 

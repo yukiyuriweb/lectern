@@ -55,7 +55,7 @@
 "Read" = "読む";
 "Mode" = "モード";
 "Listen or Read" = "聴く／読む";
-"Read shows the pages of EPUB books" = "「読む」では EPUB のページをそのまま表示します";
+"Read shows the pages of EPUB and Markdown books" = "「読む」では EPUB と Markdown のページを表示します";
 "Couldn't Show the Book" = "ブックを表示できません";
 "No Book Open" = "ブックが開かれていません";
 "Double-click a book to start listening." = "ブックをダブルクリックすると読み上げが始まります。";
@@ -109,3 +109,6 @@
 "Lectern reads EPUB, Markdown and plain text files." = "Lectern で読めるのは EPUB、Markdown、テキストファイルです。";
 "The file's text encoding isn't supported." = "ファイルの文字コードに対応していません。";
 "The file has no text to read." = "ファイルに読み上げるテキストがありません。";
+
+/* Quick Look preview */
+"Continue reading in Lectern." = "続きは Lectern で読めます。";

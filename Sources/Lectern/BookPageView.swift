@@ -22,17 +22,17 @@ enum ReaderMode: String, CaseIterable {
         }
     }
 
-    /// Reading mode needs a book's own pages, which only an EPUB has.
-    static func available(for item: LibraryItem?) -> Bool { item?.format == .epub }
+    /// Reading mode needs a book's own pages: an EPUB's, or Markdown rendered as HTML.
+    nonisolated static func available(for item: LibraryItem?) -> Bool { item?.format == .epub || item?.format == .markdown }
 }
 
-/// Reading mode: loads the EPUB again for its pages and shows the chapter being read.
+/// Reading mode: loads the file again for its pages and shows the chapter being read.
 struct BookPageView: View {
     @Environment(Player.self) private var player
     @AppStorage(Setting.readerFontSize) private var fontSize = 18.0
     let item: LibraryItem
     let content: BookContent
-    @State private var package: EPUBPackage?
+    @State private var package: (any PageSource)?
     @State private var error: String?
 
     var body: some View {
@@ -54,7 +54,12 @@ struct BookPageView: View {
             do {
                 package = try await Task.detached { [item] in
                     guard let url = Importer.resolve(item) else { throw CocoaError(.fileNoSuchFile) }
-                    return try EPUBPackage(data: Data(contentsOf: url))
+                    let data = try Data(contentsOf: url)
+                    if item.format == .markdown {
+                        guard let text = BookParser.decode(data) else { throw BookParser.ParseError.unreadableText }
+                        return MarkdownPages(text: text, directory: url.deletingLastPathComponent()) as any PageSource
+                    }
+                    return try EPUBPackage(data: data) as any PageSource
                 }.value
             } catch {
                 self.error = error.localizedDescription
@@ -77,7 +82,7 @@ struct BookPageView: View {
 /// reader's position, so Listen and Play continue from there.
 struct BookWebView: NSViewRepresentable {
     @Environment(Player.self) private var player
-    let package: EPUBPackage
+    let package: any PageSource
     let content: BookContent
     let chapter: Int
     let sentence: Int
@@ -124,7 +129,7 @@ struct BookWebView: NSViewRepresentable {
             case sentence(ReadingSync.Locator, follow: Bool)
         }
 
-        let package: EPUBPackage
+        let package: any PageSource
         let content: BookContent
         let player: Player
         let schemeHandler: PageSchemeHandler
@@ -143,7 +148,7 @@ struct BookWebView: NSViewRepresentable {
         private var atBottom = true
         private var focused = false
 
-        init(package: EPUBPackage, content: BookContent, player: Player) {
+        init(package: any PageSource, content: BookContent, player: Player) {
             self.package = package
             self.content = content
             self.player = player
@@ -293,12 +298,12 @@ final class PageWebView: WKWebView {
 
 /// Serves the book's files to the web view under `lectern-epub://book/`.
 final class PageSchemeHandler: NSObject, WKURLSchemeHandler {
-    private let package: EPUBPackage
+    private let package: any PageSource
     /// SVG images served so far that are drawn in black and grey only, e.g. equations converted from
     /// a PDF. In dark mode they are inverted rather than put on a white background.
     private(set) var inkOnlyImages: Set<String> = []
 
-    init(package: EPUBPackage) { self.package = package }
+    init(package: any PageSource) { self.package = package }
 
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         guard let url = task.request.url else { return }
@@ -326,39 +331,5 @@ private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         target?.userContentController(controller, didReceive: message)
-    }
-}
-
-/// Black-and-grey SVG images, from Quire.
-enum InkSVG {
-    private static let colorPattern = try! NSRegularExpression(
-        pattern: #"(?:fill|stroke|stop-color|flood-color|color)\s*[:=]\s*["']?\s*([^;"'}>]+)"#, options: [.caseInsensitive])
-    private static let rgbPattern = try! NSRegularExpression(pattern: #"^rgba?\(\s*([\d.]+)(%?)\s*,\s*([\d.]+)%?\s*,\s*([\d.]+)%?"#)
-
-    /// No embedded raster image, and every colour it names is black, white, grey or the text colour:
-    /// e.g. an equation converted from a PDF. Dark mode inverts these rather than putting them on white.
-    static func isInkOnly(_ svg: String) -> Bool {
-        if svg.contains("<image") { return false }
-        let range = NSRange(svg.startIndex..., in: svg)
-        return colorPattern.matches(in: svg, range: range).allSatisfy { match in
-            isAchromatic(String(svg[Range(match.range(at: 1), in: svg)!]).trimmingCharacters(in: .whitespaces).lowercased())
-        }
-    }
-
-    private static func isAchromatic(_ color: String) -> Bool {
-        let named: Set = ["none", "currentcolor", "inherit", "transparent", "black", "white", "gray", "grey", "silver"]
-        if named.contains(color) || color.hasPrefix("url(") { return true }
-        var channels: [Double] = []
-        if color.hasPrefix("#") {
-            var hex = String(color.dropFirst().prefix(6))
-            if hex.count == 3 { hex = hex.map { "\($0)\($0)" }.joined() }
-            guard hex.count == 6, let value = Int(hex, radix: 16) else { return false }
-            channels = [value >> 16 & 0xff, value >> 8 & 0xff, value & 0xff].map { Double($0) / 255 }
-        } else if let match = rgbPattern.firstMatch(in: color, range: NSRange(color.startIndex..., in: color)) {
-            let scale = color[Range(match.range(at: 2), in: color)!] == "%" ? 100.0 : 255.0
-            channels = [1, 3, 4].compactMap { Double(color[Range(match.range(at: $0), in: color)!]).map { $0 / scale } }
-        }
-        guard channels.count == 3 else { return false }
-        return channels.max()! - channels.min()! < 0.05
     }
 }

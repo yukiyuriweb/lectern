@@ -18,7 +18,7 @@ public enum EPUBParser {
 
     public static func parse(data: Data, fallbackTitle: String) throws -> ParsedBook {
         let package = try EPUBPackage(data: data)
-        let archive = package.archive, opf = package.opf, opfURL = package.opfURL, manifest = package.manifest
+        let archive = package.archive, opf = package.opf, manifest = package.manifest
         let spine = package.spine.map(EPUBPackage.url(forEntry:))
 
         // Chapter titles from the navigation document (EPUB 3) or the NCX (EPUB 2): the first entry
@@ -47,29 +47,15 @@ public enum EPUBParser {
             chapters.append(Chapter(title: tocTitles[path] ?? heading, blocks: blocks, source: path))
         }
 
-        let titles = elements(opf, "title").map(text).filter { !$0.isEmpty }
-        let authors = elements(opf, "creator").map(text).filter { !$0.isEmpty }
         let declared = elements(opf, "language").map(text).first { !$0.isEmpty }
         let language = declared.map { String($0.split(separator: "-").first ?? "").lowercased() }
             .flatMap { $0.isEmpty ? nil : $0 } ?? TextRules.detectLanguage(chapters)
-
-        // EPUB 3 marks the cover item; EPUB 2 names it in <meta name="cover" content="id">
-        // (some books put the href there instead). Failing both, an image called "cover".
-        let images = manifest.filter { $0.value.type.hasPrefix("image/") && $0.value.type != "image/svg+xml" }
-        let coverMeta = elements(opf, "meta").first { attr($0, "name") == "cover" }.flatMap { attr($0, "content") }
-        let cover = images.values.first { $0.properties.contains("cover-image") }?.url
-            ?? coverMeta.flatMap { images[$0]?.url ?? resolve($0, against: opfURL) }.flatMap { url in
-                images.values.contains { $0.url == url } ? url : nil
-            }
-            ?? images.sorted { $0.key < $1.key }.first {
-                $0.key.lowercased().contains("cover") || $0.value.url.lastPathComponent.lowercased().contains("cover")
-            }?.value.url
-        let coverData = cover.flatMap(entryPath).flatMap { try? archive.read($0) }
+        let coverData = package.cover.flatMap { try? archive.read($0) }
 
         return ParsedBook(
-            content: BookContent(title: titles.first ?? fallbackTitle, authors: authors, language: language, chapters: chapters),
+            content: BookContent(title: package.title ?? fallbackTitle, authors: package.authors, language: language, chapters: chapters),
             cover: coverData,
-            coverExtension: coverData == nil ? nil : cover?.pathExtension.lowercased()
+            coverExtension: coverData == nil ? nil : package.cover.map { ($0 as NSString).pathExtension.lowercased() }
         )
     }
 
