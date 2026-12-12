@@ -59,6 +59,9 @@ struct LecternCommands: Commands {
     @AppStorage(Setting.readerFontSize) private var fontSize = 18.0
 
     var body: some Commands {
+        // Lectern doesn't print: ⌘P plays and pauses.
+        CommandGroup(replacing: .printItem) {}
+
         CommandGroup(replacing: .newItem) {
             Button("Add Books…") { FilePanels.addBooks(to: library) }
                 .keyboardShortcut("o")
@@ -70,6 +73,7 @@ struct LecternCommands: Commands {
 
         CommandMenu("Playback") {
             Button(player.isPlaying ? "Pause" : "Play") { player.togglePlayPause() }
+                .keyboardShortcut("p")
                 .disabled(player.item == nil)
             Divider()
             Button("Previous Sentence") { player.previousSentence() }
@@ -132,8 +136,9 @@ enum FilePanels {
     }
 }
 
-/// Space plays and pauses, except while typing in a text field.
-enum SpaceKey {
+/// Space plays and pauses when it isn't paging through the book, except while typing in a text
+/// field. Watched here rather than as a menu shortcut, which would fire while typing.
+enum PlayPauseKeys {
     private static var monitor: Any?
     /// The main window, captured by `MainWindowReader`.
     static weak var mainWindow: NSWindow?
@@ -146,7 +151,7 @@ enum SpaceKey {
                   let window = NSApp.keyWindow, window === mainWindow,
                   window.attachedSheet == nil,
                   !(window.firstResponder is NSText),
-                  // Reading mode's page scrolls with Space, and turns to the next document at the end.
+                  // The page scrolls with Space, and turns to the next document at the end.
                   !(window.firstResponder is PageWebView),
                   let player, player.item != nil
             else { return event }
@@ -156,15 +161,15 @@ enum SpaceKey {
     }
 }
 
-/// Finds the NSWindow that hosts the SwiftUI view, so the Space key monitor can tell it from Settings.
+/// Finds the NSWindow that hosts the SwiftUI view, so the key monitor can tell it from Settings.
 struct MainWindowReader: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
-        DispatchQueue.main.async { SpaceKey.mainWindow = view.window }
+        DispatchQueue.main.async { PlayPauseKeys.mainWindow = view.window }
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        if let window = nsView.window { SpaceKey.mainWindow = window }
+        if let window = nsView.window { PlayPauseKeys.mainWindow = window }
     }
 }
