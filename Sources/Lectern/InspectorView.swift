@@ -6,19 +6,23 @@ struct InspectorView: View {
     @State private var tab = Tab.contents
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("Show", selection: $tab) {
-                Text("Contents").tag(Tab.contents)
-                Text("Bookmarks").tag(Tab.bookmarks)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-
+        Group {
             switch tab {
             case .contents: ContentsList()
             case .bookmarks: BookmarkList()
+            }
+        }
+        .toolbar {
+            ToolbarItem {
+                Picker("Show", selection: $tab) {
+                    Label("Contents", systemImage: "list.bullet").tag(Tab.contents)
+                        .help("Contents")
+                    Label("Bookmarks", systemImage: "bookmark").tag(Tab.bookmarks)
+                        .help("Bookmarks")
+                }
+                .pickerStyle(.segmented)
+                .labelStyle(.iconOnly)
+                .labelsHidden()
             }
         }
     }
