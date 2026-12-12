@@ -4,11 +4,11 @@ import LecternCore
 import MediaPlayer
 import Observation
 
-/// Reads the open book aloud one sentence at a time: each utterance is a single sentence, and the
-/// next is started when the synthesizer reports the last one finished. Long utterances can stall,
-/// and per-sentence utterances also give the reader its highlight and resume points.
+/// Reads the open book aloud one sentence at a time: each sentence is spoken on its own, and the
+/// next is started when the output reports the last one finished. Long utterances can stall,
+/// and per-sentence speech also gives the reader its highlight and resume points.
 @MainActor @Observable
-final class Player: NSObject, AVSpeechSynthesizerDelegate {
+final class Player {
     enum SleepTimer: Equatable {
         case until(Date)
         case endOfChapter
@@ -34,9 +34,13 @@ final class Player: NSObject, AVSpeechSynthesizerDelegate {
         }
     }
 
-    @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
-    @ObservationIgnored private var utterance: AVSpeechUtterance?
-    @ObservationIgnored private var utteranceIsAnnouncement = false
+    @ObservationIgnored private let system = SystemSpeechOutput()
+    @ObservationIgnored private let aivis = AivisSpeechOutput()
+    /// The output speaking the current sentence, and the token identifying it.
+    @ObservationIgnored private var output: SpeechOutput?
+    @ObservationIgnored private var token = 0
+    @ObservationIgnored private var speakingToken: Int?
+    @ObservationIgnored private var speakingAnnouncement = false
     /// Code and tables skipped just before a sentence, by sentence index.
     @ObservationIgnored private var skippedBefore: [Int: Block.Kind] = [:]
     @ObservationIgnored private var sleepTask: Task<Void, Never>?
@@ -44,8 +48,10 @@ final class Player: NSObject, AVSpeechSynthesizerDelegate {
 
     init(library: Library) {
         self.library = library
-        super.init()
-        synthesizer.delegate = self
+        for output in [system, aivis] as [SpeechOutput] {
+            output.onFinish = { [weak self] token in self?.finished(token) }
+            output.onError = { [weak self] error in self?.failed(error) }
+        }
         setUpRemoteCommands()
     }
 
@@ -104,9 +110,7 @@ final class Player: NSObject, AVSpeechSynthesizerDelegate {
             savePosition()
         }
         isPlaying = true
-        if synthesizer.isPaused, utterance != nil {
-            synthesizer.continueSpeaking()
-        } else {
+        if speakingToken == nil || output?.resume() != true {
             speakCurrent()
         }
         updateNowPlaying()
@@ -115,7 +119,8 @@ final class Player: NSObject, AVSpeechSynthesizerDelegate {
     func pause() {
         guard isPlaying else { return }
         isPlaying = false
-        synthesizer.pauseSpeaking(at: .immediate)
+        output?.pause()
+        AivisEngine.shared.scheduleIdleStop()
         updateNowPlaying()
     }
 
@@ -228,13 +233,16 @@ final class Player: NSObject, AVSpeechSynthesizerDelegate {
 
     private func speak(_ text: String, isAnnouncement: Bool, delay: TimeInterval) {
         let language = content?.language ?? "en"
-        let u = AVSpeechUtterance(string: text)
-        u.voice = Voices.voice(language: language)
-        u.rate = SpeechRate.rate(for: speed)
-        u.preUtteranceDelay = delay
-        utterance = u
-        utteranceIsAnnouncement = isAnnouncement
-        synthesizer.speak(u)
+        let voice = VoiceChoice.current(language: language)
+        let next: SpeechOutput = if case .aivis = voice { aivis } else { system }
+        token += 1
+        speakingToken = token
+        speakingAnnouncement = isAnnouncement
+        output = next
+        // The sentences likely to follow, so AivisSpeech can synthesize them while this one plays.
+        let start = isAnnouncement ? sentence : sentence + 1
+        let upcoming = Array(sentences[min(start, sentences.count)..<min(start + 2, sentences.count)])
+        next.speak(text, token: token, language: language, voice: voice, speed: speed, delay: delay, upcoming: upcoming)
     }
 
     /// Spoken in the book's language, not the interface's.
@@ -244,21 +252,24 @@ final class Player: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     private func stopSynthesizer() {
-        utterance = nil
-        if synthesizer.isSpeaking || synthesizer.isPaused {
-            synthesizer.stopSpeaking(at: .immediate)
-        }
+        speakingToken = nil
+        system.stop()
+        aivis.stop()
     }
 
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        nonisolated(unsafe) let finished = utterance
-        Task { @MainActor in self.utteranceFinished(finished) }
+    private func failed(_ error: Error) {
+        speakingToken = nil
+        isPlaying = false
+        AivisEngine.shared.scheduleIdleStop()
+        library.errorMessage = String(localized: "Couldn't read aloud: \(error.localizedDescription)")
+        updateNowPlaying()
     }
 
-    private func utteranceFinished(_ finished: AVSpeechUtterance) {
-        // Utterances that were stopped or replaced don't move the position.
-        guard finished === utterance, isPlaying else { return }
-        if utteranceIsAnnouncement, let text = currentSentence {
+    private func finished(_ finished: Int) {
+        // Sentences that were stopped or replaced don't move the position.
+        guard finished == speakingToken, isPlaying else { return }
+        speakingToken = nil
+        if speakingAnnouncement, let text = currentSentence {
             speak(text, isAnnouncement: false, delay: 0)
             return
         }
@@ -278,6 +289,7 @@ final class Player: NSObject, AVSpeechSynthesizerDelegate {
             // The end of the book.
             isPlaying = false
             stopSynthesizer()
+            AivisEngine.shared.scheduleIdleStop()
             library.setPosition(item, chapter: chapter, sentence: sentence, finished: true)
             if sleepTimer == .endOfChapter { sleepTimer = nil }
             return
@@ -288,6 +300,7 @@ final class Player: NSObject, AVSpeechSynthesizerDelegate {
             sleepTimer = nil
             isPlaying = false
             stopSynthesizer()
+            AivisEngine.shared.scheduleIdleStop()
             return
         }
         speakCurrent(announcing: true, delay: UserDefaults.standard.double(forKey: Setting.chapterPause))
