@@ -1,0 +1,109 @@
+{
+  "format": "markdown",
+  "input": "---\ntitle: \"Front Title\"\nauthors:\n  - Ann\n  - Bob\n---\n\nIntro line.\n\n# Chapter One\n\nSome **bold** and *italic* and __strong__ text with a [link](https://example.com) and `code`.\n\n## Part Two\n\n> Quoted text.\n> More quote.\n\n- item one\n- [x] item two\n1. numbered\n\n### Sub heading\n\n```swift\nlet x = 1\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nSee ![img](a.png) footnote[^1] and https://example.com/x here.\n\n[^1]: The note.\n[ref]: https://example.com\n\n---\n\nsnake_case and _em_ stay; 漢字<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>です。\n",
+  "expected": {
+    "title": "Front Title",
+    "authors": [
+      "Ann",
+      "Bob"
+    ],
+    "chapters": [
+      {
+        "title": null,
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "Intro line."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Chapter One",
+        "blocks": [
+          {
+            "kind": "heading",
+            "sentences": [
+              "Chapter One"
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "Some bold and italic and strong text with a link and code."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Part Two",
+        "blocks": [
+          {
+            "kind": "heading",
+            "sentences": [
+              "Part Two"
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "Quoted text.",
+              "More quote."
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "item one"
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "item two"
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "numbered"
+            ]
+          },
+          {
+            "kind": "heading",
+            "sentences": [
+              "Sub heading"
+            ]
+          },
+          {
+            "kind": "code",
+            "sentences": []
+          },
+          {
+            "kind": "table",
+            "sentences": []
+          },
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "See footnote and here."
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "The note."
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "snake_case and em stay; 漢字漢字です。"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

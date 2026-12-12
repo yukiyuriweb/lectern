@@ -1,0 +1,27 @@
+{
+  "format": "markdown",
+  "input": "# 吾輩は猫である\n\n本文の一行目、\n二行目。\n",
+  "expected": {
+    "title": "吾輩は猫である",
+    "authors": [],
+    "chapters": [
+      {
+        "title": "吾輩は猫である",
+        "blocks": [
+          {
+            "kind": "heading",
+            "sentences": [
+              "吾輩は猫である"
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "本文の一行目、二行目。"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

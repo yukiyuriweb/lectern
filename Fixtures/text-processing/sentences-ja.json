@@ -1,0 +1,31 @@
+{
+  "format": "text",
+  "input": "吾輩は猫である。名前はまだ無い。\n\n「はい。そうです。」と彼は言った。本当？　うそ！！\n",
+  "expected": {
+    "title": null,
+    "authors": [],
+    "chapters": [
+      {
+        "title": null,
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "吾輩は猫である。",
+              "名前はまだ無い。"
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "「はい。そうです。」",
+              "と彼は言った。",
+              "本当？",
+              "うそ！！"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

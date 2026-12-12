@@ -1,0 +1,25 @@
+{
+  "format": "text",
+  "input": "Mr. Smith met Dr. Jones at 3.14 p.m. on Monday. \"Really?\" she asked. J. K. Rowling wrote it... Then it ended!\n",
+  "expected": {
+    "title": null,
+    "authors": [],
+    "chapters": [
+      {
+        "title": null,
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "Mr. Smith met Dr. Jones at 3.14 p.m. on Monday.",
+              "\"Really?\"",
+              "she asked.",
+              "J. K. Rowling wrote it...",
+              "Then it ended!"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

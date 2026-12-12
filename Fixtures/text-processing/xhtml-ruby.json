@@ -1,0 +1,47 @@
+{
+  "format": "xhtml",
+  "input": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>t</title></head><body>\n<h1>第一章</h1>\n<p>　<ruby>吾輩<rp>（</rp><rt>わがはい</rt><rp>）</rp></ruby>は猫である。\n名前はまだ無い。</p>\n<p><b>Bold</b> <i>words</i> stay<br/>apart.</p>\n<pre>code()</pre>\n<table><tr><td>x</td></tr></table>\n<div><p>Nested.</p>tail text</div>\n</body></html>\n",
+  "expected": {
+    "blocks": [
+      {
+        "kind": "heading",
+        "sentences": [
+          "第一章"
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "sentences": [
+          "吾輩は猫である。",
+          "名前はまだ無い。"
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "sentences": [
+          "Bold words stay apart."
+        ]
+      },
+      {
+        "kind": "code",
+        "sentences": []
+      },
+      {
+        "kind": "table",
+        "sentences": []
+      },
+      {
+        "kind": "paragraph",
+        "sentences": [
+          "Nested."
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "sentences": [
+          "tail text"
+        ]
+      }
+    ]
+  }
+}

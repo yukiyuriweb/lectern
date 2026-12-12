@@ -1,0 +1,103 @@
+/* Window and menus */
+"Lectern" = "Lectern";
+"Add Books…" = "ブックを追加…";
+"Add Folder…" = "フォルダを追加…";
+"Add Folder" = "フォルダを追加";
+"Rescan Folders" = "フォルダを再スキャン";
+"Playback" = "再生";
+"Play" = "再生";
+"Pause" = "一時停止";
+"Open" = "開く";
+"Playing" = "再生中";
+"Previous Sentence" = "前の文";
+"Next Sentence" = "次の文";
+"Previous Chapter" = "前の章";
+"Next Chapter" = "次の章";
+"Faster" = "速く";
+"Slower" = "遅く";
+"Add Bookmark…" = "しおりを追加…";
+"Add Bookmark" = "しおりを追加";
+"Bigger Text" = "文字を大きく";
+"Smaller Text" = "文字を小さく";
+"Actual Size" = "実際のサイズ";
+"Choose EPUB, Markdown or text files to add." = "追加する EPUB、Markdown、テキストファイルを選んでください。";
+"Lectern adds the books in this folder and checks it for new ones each time it opens." = "このフォルダ内のブックを追加し、起動するたびに新しいファイルがないか確認します。";
+
+/* Sidebar */
+"Library" = "ライブラリ";
+"All Books" = "すべてのブック";
+"Unread" = "未読";
+"Reading" = "読書中";
+"Finished" = "読了";
+"Folders" = "フォルダ";
+"Rescan" = "再スキャン";
+"Show in Finder" = "Finder に表示";
+"Remove Folder" = "フォルダを削除";
+
+/* Book list */
+"Title or Author" = "タイトルまたは著者";
+"Mark as Unread" = "未読にする";
+"Mark as Finished" = "読了にする";
+"Remove from Library" = "ライブラリから削除";
+"No Books" = "ブックがありません";
+"Drag EPUB, Markdown or text files here, or choose File > Add Books." = "EPUB、Markdown、テキストファイルをここにドラッグするか、「ファイル」>「ブックを追加」を選んでください。";
+"Adding %lld books…" = "%lld 冊を追加中…";
+"%@ · %@ left" = "%1$@・残り %2$@";
+"Yesterday" = "昨日";
+"Some Files Couldn't Be Added" = "追加できなかったファイルがあります";
+"OK" = "OK";
+"Couldn't open “%@”: %@" = "“%1$@”を開けませんでした: %2$@";
+
+/* Reader */
+"No Book Open" = "ブックが開かれていません";
+"Double-click a book to start listening." = "ブックをダブルクリックすると読み上げが始まります。";
+"Code not read aloud" = "コード（読み上げません）";
+"Table not read aloud" = "表（読み上げません）";
+"Speed" = "速度";
+"Sleep Timer" = "スリープタイマー";
+"Stops at %@" = "%@ に停止";
+"Stops at the end of this chapter" = "この章の終わりで停止";
+"Turn Off" = "オフにする";
+"15 Minutes" = "15分";
+"30 Minutes" = "30分";
+"60 Minutes" = "60分";
+"End of Chapter" = "章の終わり";
+"Contents and Bookmarks" = "目次としおり";
+
+/* Inspector */
+"Show" = "表示";
+"Contents" = "目次";
+"Bookmarks" = "しおり";
+"Chapter %lld" = "第%lld章";
+"Go to Bookmark" = "しおりの位置へ移動";
+"Edit Note…" = "メモを編集…";
+"Edit Note" = "メモを編集";
+"Delete" = "削除";
+"No Bookmarks" = "しおりがありません";
+"Choose Playback > Add Bookmark to mark the sentence being read." = "「再生」>「しおりを追加」で、読み上げ中の文にしおりを付けられます。";
+"Note" = "メモ";
+"Optional" = "省略可";
+"Cancel" = "キャンセル";
+"Save" = "保存";
+
+/* Settings */
+"Voices" = "音声";
+"Japanese" = "日本語";
+"English" = "英語";
+"System Voice" = "システムの音声";
+"Not Installed" = "インストールされていません";
+"%@ (Premium)" = "%@（プレミアム）";
+"%@ (Enhanced)" = "%@（拡張）";
+"Add voices in System Settings > Accessibility > Read & Speak > System Voice > Manage Voices." = "音声は「システム設定」>「アクセシビリティ」>「読み上げコンテンツ」>「システムの声」>「声を管理」で追加できます。";
+"Pause between chapters: %@ s" = "章の間の無音: %@ 秒";
+"Say when code or a table is skipped" = "コードや表を飛ばしたときに知らせる";
+
+/* Errors */
+"The file isn't a ZIP archive." = "ファイルが ZIP アーカイブではありません。";
+"The file uses a ZIP feature Lectern doesn't support." = "ファイルが Lectern の対応していない ZIP の機能を使っています。";
+"The file is damaged." = "ファイルが壊れています。";
+"The file isn't a valid EPUB." = "ファイルが正しい EPUB ではありません。";
+"The book is protected by DRM and can't be opened." = "このブックは DRM で保護されているため開けません。";
+"Lectern reads EPUB, Markdown and plain text files." = "Lectern で読めるのは EPUB、Markdown、テキストファイルです。";
+"The file's text encoding isn't supported." = "ファイルの文字コードに対応していません。";
+"The file has no text to read." = "ファイルに読み上げるテキストがありません。";

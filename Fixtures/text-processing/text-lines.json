@@ -1,0 +1,33 @@
+{
+  "format": "text",
+  "input": "　最初の段落です。\n　次の段落は\n折り返されている。\nThis English line\nis hard-wrapped.\n\n＊＊＊\n",
+  "expected": {
+    "title": null,
+    "authors": [],
+    "chapters": [
+      {
+        "title": null,
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "最初の段落です。"
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "次の段落は折り返されている。"
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "sentences": [
+              "This English line is hard-wrapped."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
