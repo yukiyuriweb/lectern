@@ -14,28 +14,12 @@ public enum EPUBParser {
         }
     }
 
-    static let root = URL(string: "lectern-epub://book/")!
+    static let root = EPUBPackage.root
 
     public static func parse(data: Data, fallbackTitle: String) throws -> ParsedBook {
-        let archive = try ZipArchive(data: data)
-        try checkEncryption(archive)
-
-        guard let container = try? xml(archive.read("META-INF/container.xml")),
-              let rootfile = elements(container, "rootfile").first,
-              let opfPath = attr(rootfile, "full-path"),
-              let opf = try? xml(archive.read(opfPath))
-        else { throw EPUBError.notEPUB }
-        let opfURL = root.appendingPathComponent(opfPath)
-
-        var manifest: [String: (url: URL, type: String, properties: [Substring])] = [:]
-        for item in elements(opf, "item") {
-            guard let id = attr(item, "id"), let href = attr(item, "href"), let url = resolve(href, against: opfURL) else { continue }
-            manifest[id] = (url, attr(item, "media-type") ?? "", (attr(item, "properties") ?? "").split(separator: " "))
-        }
-
-        let spine = elements(opf, "itemref").filter { attr($0, "linear") != "no" }
-            .compactMap { attr($0, "idref").flatMap { manifest[$0]?.url } }
-        guard !spine.isEmpty else { throw EPUBError.notEPUB }
+        let package = try EPUBPackage(data: data)
+        let archive = package.archive, opf = package.opf, opfURL = package.opfURL, manifest = package.manifest
+        let spine = package.spine.map(EPUBPackage.url(forEntry:))
 
         // Chapter titles from the navigation document (EPUB 3) or the NCX (EPUB 2): the first entry
         // that points into each document.
@@ -60,7 +44,7 @@ public enum EPUBParser {
             guard let path = entryPath(url), let data = try? archive.read(path) else { continue }
             guard let blocks = try? blocks(fromXHTML: data), blocks.contains(where: { !$0.sentences.isEmpty }) else { continue }
             let heading = blocks.first { $0.kind == .heading }.map { $0.sentences.joined(separator: " ") }
-            chapters.append(Chapter(title: tocTitles[path] ?? heading, blocks: blocks))
+            chapters.append(Chapter(title: tocTitles[path] ?? heading, blocks: blocks, source: path))
         }
 
         let titles = elements(opf, "title").map(text).filter { !$0.isEmpty }
@@ -207,16 +191,6 @@ public enum EPUBParser {
 
     // MARK: - Package
 
-    /// Font obfuscation is harmless (we only lose the embedded font); any other encryption is DRM.
-    private static func checkEncryption(_ archive: ZipArchive) throws {
-        guard archive.contains("META-INF/encryption.xml") else { return }
-        let fontObfuscation: Set = ["http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC"]
-        let doc = try xml(archive.read("META-INF/encryption.xml"))
-        for method in elements(doc, "EncryptionMethod") where !fontObfuscation.contains(attr(method, "Algorithm") ?? "") {
-            throw EPUBError.drm
-        }
-    }
-
     private static func navTOC(_ archive: ZipArchive, _ url: URL) throws -> [(URL, String)] {
         guard let path = entryPath(url) else { return [] }
         let doc = try xml(archive.read(path))
@@ -265,24 +239,24 @@ public enum EPUBParser {
         }
     }
 
-    private static func elements(_ doc: XMLNode, _ name: String) -> [XMLElement] {
+    static func elements(_ doc: XMLNode, _ name: String) -> [XMLElement] {
         (try? doc.nodes(forXPath: "//*[local-name()='\(name)']"))?.compactMap { $0 as? XMLElement } ?? []
     }
 
-    private static func descendants(_ element: XMLElement, _ name: String) -> [XMLElement] {
+    static func descendants(_ element: XMLElement, _ name: String) -> [XMLElement] {
         (try? element.nodes(forXPath: ".//*[local-name()='\(name)']"))?.compactMap { $0 as? XMLElement } ?? []
     }
 
-    private static func children(_ element: XMLElement, _ name: String) -> [XMLElement] {
+    static func children(_ element: XMLElement, _ name: String) -> [XMLElement] {
         (element.children ?? []).compactMap { $0 as? XMLElement }.filter { $0.localName == name }
     }
 
-    private static func attr(_ element: XMLElement, _ name: String) -> String? {
+    static func attr(_ element: XMLElement, _ name: String) -> String? {
         element.attributes?.first { $0.localName == name }?.stringValue
     }
 
     /// Text content with runs of whitespace collapsed, as it would be displayed.
-    private static func text(_ element: XMLElement) -> String {
+    static func text(_ element: XMLElement) -> String {
         TextRules.collapseWhitespace(element.stringValue ?? "")
     }
 }

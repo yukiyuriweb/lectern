@@ -1,0 +1,364 @@
+import AppKit
+import LecternCore
+import SwiftUI
+import WebKit
+
+/// Listen shows the parsed text that is read aloud; Read shows an EPUB's own pages, with its
+/// images, tables, equations and styles. Both follow the same reading position.
+enum ReaderMode: String, CaseIterable {
+    case listen, read
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .listen: "Listen"
+        case .read: "Read"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .listen: "headphones"
+        case .read: "book"
+        }
+    }
+
+    /// Reading mode needs a book's own pages, which only an EPUB has.
+    static func available(for item: LibraryItem?) -> Bool { item?.format == .epub }
+}
+
+/// Reading mode: loads the EPUB again for its pages and shows the chapter being read.
+struct BookPageView: View {
+    @Environment(Player.self) private var player
+    @AppStorage(Setting.readerFontSize) private var fontSize = 18.0
+    let item: LibraryItem
+    let content: BookContent
+    @State private var package: EPUBPackage?
+    @State private var error: String?
+
+    var body: some View {
+        Group {
+            if let package {
+                BookWebView(package: package, content: content, chapter: player.chapter, sentence: player.sentence,
+                            isPlaying: player.isPlaying, highlight: Self.css(Covers.tint(for: item)), zoom: fontSize / 18)
+            } else if let error {
+                ContentUnavailableView {
+                    Label("Couldn't Show the Book", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: item.id) {
+            do {
+                package = try await Task.detached { [item] in
+                    guard let url = Importer.resolve(item) else { throw CocoaError(.fileNoSuchFile) }
+                    return try EPUBPackage(data: Data(contentsOf: url))
+                }.value
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    /// The book's colour as a translucent CSS colour for the sentence being read.
+    private static func css(_ color: Color) -> String {
+        guard let c = NSColor(color).usingColorSpace(.sRGB) else { return "rgba(0, 122, 255, 0.28)" }
+        return String(format: "rgba(%d, %d, %d, 0.32)", Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
+    }
+}
+
+/// The page itself: a web view that serves the EPUB's files, with the book's own JavaScript off.
+///
+/// The position goes both ways. When the reader's sentence changes (Contents, a bookmark, reading
+/// aloud), the page scrolls to it; while reading aloud it is highlighted and the page scrolls
+/// only when it leaves the view. When you scroll, the sentence at the top of the page becomes the
+/// reader's position, so Listen and Play continue from there.
+struct BookWebView: NSViewRepresentable {
+    @Environment(Player.self) private var player
+    let package: EPUBPackage
+    let content: BookContent
+    let chapter: Int
+    let sentence: Int
+    let isPlaying: Bool
+    let highlight: String
+    let zoom: Double
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(package: package, content: content, player: player)
+    }
+
+    func makeNSView(context: Context) -> PageWebView {
+        let coordinator = context.coordinator
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.setURLSchemeHandler(coordinator.schemeHandler, forURLScheme: EPUBPackage.scheme)
+        config.defaultWebpagePreferences.allowsContentJavaScript = false
+        config.userContentController.addUserScript(WKUserScript(source: PageScript.source, injectionTime: .atDocumentEnd,
+                                                                forMainFrameOnly: true, in: .defaultClient))
+        config.userContentController.add(WeakMessageHandler(coordinator), contentWorld: .defaultClient, name: "position")
+        let webView = PageWebView(frame: .zero, configuration: config)
+        webView.navigationDelegate = coordinator
+        webView.allowsBackForwardNavigationGestures = true
+        webView.setValue(false, forKey: "drawsBackground")
+        webView.onKeyDown = { [weak coordinator] in coordinator?.handleKey($0) ?? false }
+        coordinator.webView = webView
+        return webView
+    }
+
+    func updateNSView(_ webView: PageWebView, context: Context) {
+        if webView.pageZoom != zoom { webView.pageZoom = zoom }
+        context.coordinator.highlight = highlight
+        context.coordinator.show(chapter: chapter, sentence: sentence, isPlaying: isPlaying)
+    }
+
+    static func dismantleNSView(_ webView: PageWebView, coordinator: Coordinator) {
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "position", contentWorld: .defaultClient)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+        enum Target {
+            case top, bottom
+            case sentence(ReadingSync.Locator, follow: Bool)
+        }
+
+        let package: EPUBPackage
+        let content: BookContent
+        let player: Player
+        let schemeHandler: PageSchemeHandler
+        weak var webView: PageWebView?
+        var highlight = ""
+
+        /// The spine index of the document on screen, once it has committed.
+        private var spineIndex: Int?
+        private var loaded = false
+        /// Where to scroll once the document being loaded has finished.
+        private var pending: Target?
+        /// The position the page shows, so a change made here isn't sent back to the page.
+        private var known: (chapter: Int, sentence: Int)?
+        private var isPlaying = false
+        private var atTop = true
+        private var atBottom = true
+        private var focused = false
+
+        init(package: EPUBPackage, content: BookContent, player: Player) {
+            self.package = package
+            self.content = content
+            self.player = player
+            schemeHandler = PageSchemeHandler(package: package)
+        }
+
+        // MARK: Reader to page
+
+        func show(chapter: Int, sentence: Int, isPlaying playing: Bool) {
+            let playingChanged = playing != isPlaying
+            isPlaying = playing
+            if let known, known == (chapter, sentence) {
+                // Pausing only takes the highlight away; the page stays where it is.
+                if playingChanged, !playing, loaded {
+                    webView?.evaluateJavaScript("lecternClearHighlight()", in: nil, in: .defaultClient)
+                }
+                if !playingChanged || !playing { return }
+            }
+            known = (chapter, sentence)
+            guard content.chapters.indices.contains(chapter),
+                  let path = content.chapters[chapter].source, let index = package.spine.firstIndex(of: path)
+            else { return }
+            let target: Target = if let locator = ReadingSync.locator(sentence: sentence, in: content.chapters[chapter]),
+                                    sentence > 0 || playing {
+                .sentence(locator, follow: playing)
+            } else {
+                .top
+            }
+            if index == spineIndex, loaded {
+                apply(target)
+            } else {
+                load(index, target)
+            }
+        }
+
+        private func load(_ index: Int, _ target: Target) {
+            guard package.spine.indices.contains(index) else { return }
+            pending = target
+            loaded = false
+            webView?.load(URLRequest(url: EPUBPackage.url(forEntry: package.spine[index])))
+        }
+
+        private func apply(_ target: Target) {
+            let js: String
+            switch target {
+            case .top:
+                js = "lecternScroll(0)"
+            case .bottom:
+                js = "lecternScroll(1)"
+            case .sentence(let locator, let follow):
+                js = "lecternShow(\(Self.json(locator.text)), \(locator.occurrence), \(locator.length), \(follow), \(isPlaying))"
+            }
+            webView?.evaluateJavaScript("lecternSetHighlight(\(Self.json(highlight))); " + js, in: nil, in: .defaultClient)
+        }
+
+        // MARK: Page to reader
+
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.frameInfo.isMainFrame, let body = message.body as? [String: Any] else { return }
+            atTop = body["top"] as? Bool ?? true
+            atBottom = body["bottom"] as? Bool ?? true
+            guard body["user"] as? Bool == true, !isPlaying, let spineIndex else { return }
+            let text = body["text"] as? String ?? ""
+            let position: (Int, Int)
+            if let chapter = content.chapters.firstIndex(where: { $0.source == package.spine[spineIndex] }) {
+                let sentence = atTop ? 0 : ReadingSync.sentence(atText: text, in: content.chapters[chapter])
+                guard let sentence else { return }
+                position = (chapter, sentence)
+            } else {
+                // A page with no text of its own (a cover, a full-page image): the next chapter.
+                let later = package.spine[(spineIndex + 1)...]
+                guard let chapter = content.chapters.firstIndex(where: { $0.source.map(later.contains) ?? false }) else { return }
+                position = (chapter, 0)
+            }
+            if let known, known == position { return }
+            known = position
+            player.jump(chapter: position.0, sentence: position.1)
+        }
+
+        // MARK: Keys
+
+        /// Space, Page Down and ↓ at the end of a document go on to the next one; Shift-Space,
+        /// Page Up and ↑ at the top go back to the end of the previous one. As in Quire.
+        func handleKey(_ event: NSEvent) -> Bool {
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard let spineIndex else { return false }
+            switch (event.keyCode, modifiers) {
+            case (49, []), (121, []), (125, []):
+                guard atBottom, spineIndex + 1 < package.spine.count else { return false }
+                load(spineIndex + 1, .top)
+            case (49, [.shift]), (116, []), (126, []):
+                guard atTop, spineIndex > 0 else { return false }
+                load(spineIndex - 1, .bottom)
+            default:
+                return false
+            }
+            return true
+        }
+
+        // MARK: WKNavigationDelegate
+
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                     decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+            guard let url = action.request.url, url.scheme != EPUBPackage.scheme else { return decisionHandler(.allow) }
+            // Links out of the book (web pages, mail) go to the default app.
+            if action.navigationType == .linkActivated { NSWorkspace.shared.open(url) }
+            decisionHandler(.cancel)
+        }
+
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            spineIndex = webView.url.flatMap(EPUBPackage.entryPath).flatMap(package.spine.firstIndex(of:))
+            loaded = false
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            loaded = true
+            // By now every image on the page has been served, so the handler has classified them.
+            let ink = Self.json(Array(schemeHandler.inkOnlyImages))
+            webView.evaluateJavaScript("lecternMarkInk(\(ink))", in: nil, in: .defaultClient)
+            if let pending {
+                self.pending = nil
+                apply(pending)
+            } else {
+                // A link was followed: what it shows becomes the reading position.
+                webView.evaluateJavaScript("lecternReport(true)", in: nil, in: .defaultClient)
+            }
+            if !focused, let window = webView.window, !(window.firstResponder is NSText) {
+                focused = true
+                window.makeFirstResponder(webView)
+            }
+        }
+
+        private static func json<T: Encodable>(_ value: T) -> String {
+            (try? JSONEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? "null"
+        }
+    }
+}
+
+/// Lets the coordinator handle page keys before the web view scrolls.
+final class PageWebView: WKWebView {
+    var onKeyDown: ((NSEvent) -> Bool)?
+
+    override func keyDown(with event: NSEvent) {
+        if onKeyDown?(event) != true { super.keyDown(with: event) }
+    }
+}
+
+/// Serves the book's files to the web view under `lectern-epub://book/`.
+final class PageSchemeHandler: NSObject, WKURLSchemeHandler {
+    private let package: EPUBPackage
+    /// SVG images served so far that are drawn in black and grey only, e.g. equations converted from
+    /// a PDF. In dark mode they are inverted rather than put on a white background.
+    private(set) var inkOnlyImages: Set<String> = []
+
+    init(package: EPUBPackage) { self.package = package }
+
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url else { return }
+        do {
+            let (data, mimeType) = try package.resource(at: url)
+            if mimeType == "image/svg+xml", InkSVG.isInkOnly(String(decoding: data, as: UTF8.self)) {
+                inkOnlyImages.insert(url.absoluteString)
+            }
+            task.didReceive(URLResponse(url: url, mimeType: mimeType, expectedContentLength: data.count, textEncodingName: nil))
+            task.didReceive(data)
+            task.didFinish()
+        } catch {
+            task.didFailWithError(error)
+        }
+    }
+
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+}
+
+/// `WKUserContentController` retains its handlers; this keeps it from retaining the coordinator.
+private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+
+    init(_ target: WKScriptMessageHandler) { self.target = target }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        target?.userContentController(controller, didReceive: message)
+    }
+}
+
+/// Black-and-grey SVG images, from Quire.
+enum InkSVG {
+    private static let colorPattern = try! NSRegularExpression(
+        pattern: #"(?:fill|stroke|stop-color|flood-color|color)\s*[:=]\s*["']?\s*([^;"'}>]+)"#, options: [.caseInsensitive])
+    private static let rgbPattern = try! NSRegularExpression(pattern: #"^rgba?\(\s*([\d.]+)(%?)\s*,\s*([\d.]+)%?\s*,\s*([\d.]+)%?"#)
+
+    /// No embedded raster image, and every colour it names is black, white, grey or the text colour:
+    /// e.g. an equation converted from a PDF. Dark mode inverts these rather than putting them on white.
+    static func isInkOnly(_ svg: String) -> Bool {
+        if svg.contains("<image") { return false }
+        let range = NSRange(svg.startIndex..., in: svg)
+        return colorPattern.matches(in: svg, range: range).allSatisfy { match in
+            isAchromatic(String(svg[Range(match.range(at: 1), in: svg)!]).trimmingCharacters(in: .whitespaces).lowercased())
+        }
+    }
+
+    private static func isAchromatic(_ color: String) -> Bool {
+        let named: Set = ["none", "currentcolor", "inherit", "transparent", "black", "white", "gray", "grey", "silver"]
+        if named.contains(color) || color.hasPrefix("url(") { return true }
+        var channels: [Double] = []
+        if color.hasPrefix("#") {
+            var hex = String(color.dropFirst().prefix(6))
+            if hex.count == 3 { hex = hex.map { "\($0)\($0)" }.joined() }
+            guard hex.count == 6, let value = Int(hex, radix: 16) else { return false }
+            channels = [value >> 16 & 0xff, value >> 8 & 0xff, value & 0xff].map { Double($0) / 255 }
+        } else if let match = rgbPattern.firstMatch(in: color, range: NSRange(color.startIndex..., in: color)) {
+            let scale = color[Range(match.range(at: 2), in: color)!] == "%" ? 100.0 : 255.0
+            channels = [1, 3, 4].compactMap { Double(color[Range(match.range(at: $0), in: color)!]).map { $0 / scale } }
+        }
+        guard channels.count == 3 else { return false }
+        return channels.max()! - channels.min()! < 0.05
+    }
+}

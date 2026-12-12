@@ -51,6 +51,12 @@
 "Couldn't open “%@”: %@" = "“%1$@”を開けませんでした: %2$@";
 
 /* Reader */
+"Listen" = "聴く";
+"Read" = "読む";
+"Mode" = "モード";
+"Listen or Read" = "聴く／読む";
+"Read shows the pages of EPUB books" = "「読む」では EPUB のページをそのまま表示します";
+"Couldn't Show the Book" = "ブックを表示できません";
 "No Book Open" = "ブックが開かれていません";
 "Double-click a book to start listening." = "ブックをダブルクリックすると読み上げが始まります。";
 "Code not read aloud" = "コード（読み上げません）";
