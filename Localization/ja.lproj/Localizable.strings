@@ -112,3 +112,10 @@
 
 /* Quick Look preview */
 "Continue reading in Lectern." = "続きは Lectern で読めます。";
+
+/* Menu bar */
+"Open Lectern" = "Lectern を開く";
+"Quit Lectern" = "Lectern を終了";
+"Continue Listening" = "続きを聴く";
+"Recent" = "最近のブック";
+"Add books in the Lectern window." = "ブックは Lectern のウインドウで追加してください。";

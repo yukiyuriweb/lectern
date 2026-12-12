@@ -24,6 +24,16 @@ struct LecternApp: App {
         }
         .commands { LecternCommands(library: library, player: player) }
 
+        MenuBarExtra {
+            MenuBarPanel()
+                .environment(library)
+                .environment(player)
+        } label: {
+            Image(systemName: player.isPlaying ? "headphones.circle.fill" : "headphones")
+                .accessibilityLabel("Lectern")
+        }
+        .menuBarExtraStyle(.window)
+
         Settings {
             SettingsView()
                 .environment(library)
@@ -38,6 +48,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         Self.library?.add(urls)
     }
+
+    /// Reading aloud goes on, and is controlled from the menu bar, after the window is closed.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
 struct LecternCommands: Commands {
