@@ -9,6 +9,9 @@ struct MenuBarPanel: View {
 
     var body: some View {
         VStack(spacing: 10) {
+            if let error = player.error {
+                ErrorCard(error: error) { player.error = nil }
+            }
             if let item = player.item {
                 NowPlayingCard(item: item)
                 ControlsCard()
@@ -31,6 +34,34 @@ struct MenuBarPanel: View {
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 4)
+    }
+}
+
+/// Why reading stopped or a book didn't open, until dismissed or reading starts again.
+private struct ErrorCard: View {
+    let error: AppError
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(error.title)
+                    .font(.headline)
+                Text(error.message)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Dismiss", systemImage: "xmark", action: dismiss)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("Dismiss")
+        }
+        .padding(12)
+        .glassEffect(.regular, in: .rect(cornerRadius: 14))
     }
 }
 

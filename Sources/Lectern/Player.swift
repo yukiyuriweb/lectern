@@ -25,6 +25,9 @@ final class Player {
     private(set) var sleepTimer: SleepTimer?
     /// Set by the menu command to show the bookmark sheet.
     var isAddingBookmark = false
+    /// Why a book couldn't be opened or read aloud. Shown in the menu bar panel, since listening
+    /// goes on with the window closed, and in the window when it is open.
+    var error: AppError?
     var speed: Double = UserDefaults.standard.double(forKey: Setting.speed) {
         didSet {
             UserDefaults.standard.set(speed, forKey: Setting.speed)
@@ -81,9 +84,10 @@ final class Player {
             setChapter(saved.chapter, sentence: saved.sentence)
             UserDefaults.standard.set(item.id, forKey: Setting.lastBookID)
             updateNowPlaying()
+            error = nil
             if play { self.play() }
         } catch {
-            library.error = AppError(title: String(localized: "Couldn't Open “\(item.title)”"), message: error.localizedDescription)
+            self.error = AppError(title: String(localized: "Couldn't Open “\(item.title)”"), message: error.localizedDescription)
         }
     }
 
@@ -105,6 +109,7 @@ final class Player {
 
     func play() {
         guard let item, content != nil, !isPlaying else { return }
+        error = nil
         if library.status(item) == .finished {
             setChapter(0, sentence: 0)
             savePosition()
@@ -270,7 +275,7 @@ final class Player {
         speakingToken = nil
         isPlaying = false
         AivisEngine.shared.scheduleIdleStop()
-        library.error = AppError(title: String(localized: "Couldn't Read Aloud"), message: error.localizedDescription)
+        self.error = AppError(title: String(localized: "Couldn't Read Aloud"), message: error.localizedDescription)
         updateNowPlaying()
     }
 

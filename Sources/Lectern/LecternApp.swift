@@ -29,7 +29,8 @@ struct LecternApp: App {
                 .environment(library)
                 .environment(player)
         } label: {
-            Image(systemName: player.isPlaying ? "headphones.circle.fill" : "headphones")
+            // An error shows in the menu bar too: the panel may be closed when reading stops.
+            Image(systemName: player.error != nil ? "exclamationmark.circle" : player.isPlaying ? "headphones.circle.fill" : "headphones")
                 .accessibilityLabel("Lectern")
         }
         .menuBarExtraStyle(.window)
