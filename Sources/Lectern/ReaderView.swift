@@ -6,11 +6,17 @@ struct ReaderView: View {
     @Environment(Player.self) private var player
     @Binding var showInspector: Bool
     @AppStorage(Setting.readerFontSize) private var fontSize = 18.0
+    @AppStorage(Setting.readerMode) private var mode = ReaderMode.listen
 
     var body: some View {
         @Bindable var player = player
-        Group {
-            if let content = player.content, let item = player.item, content.chapters.indices.contains(player.chapter) {
+        // A container, not a Group: modifiers on a Group go to each of its children, so switching
+        // between Listen and Read would remove and add the toolbar, title and inspector again.
+        ZStack {
+            if let content = player.content, let item = player.item, mode == .read, ReaderMode.available(for: item) {
+                BookPageView(item: item, content: content)
+                    .id(item.id)
+            } else if let content = player.content, let item = player.item, content.chapters.indices.contains(player.chapter) {
                 ChapterReader(chapter: content.chapters[player.chapter], chapterIndex: player.chapter,
                               current: player.sentence, tint: Covers.tint(for: item), fontSize: fontSize)
                     .id(item.id)
@@ -25,7 +31,19 @@ struct ReaderView: View {
         .navigationTitle(player.item?.title ?? String(localized: "Lectern"))
         .navigationSubtitle(AivisEngine.shared.state == .starting && player.isPlaying
             ? String(localized: "Starting AivisSpeech…") : player.chapterTitle ?? "")
-        .toolbar { PlayerToolbar(showInspector: $showInspector) }
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Picker("Mode", selection: Binding(get: { ReaderMode.available(for: player.item) ? mode : .listen }, set: { mode = $0 })) {
+                    ForEach(ReaderMode.allCases, id: \.self) { mode in
+                        Label(mode.label, systemImage: mode.symbol).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .disabled(!ReaderMode.available(for: player.item))
+                .help(ReaderMode.available(for: player.item) ? "Listen or Read" : "Read shows the pages of EPUB and Markdown books")
+            }
+            PlayerToolbar(showInspector: $showInspector)
+        }
         .inspector(isPresented: $showInspector) {
             InspectorView()
                 .inspectorColumnWidth(min: 220, ideal: 270, max: 380)

@@ -51,6 +51,12 @@
 "Couldn't Open “%@”" = "“%@”を開けませんでした";
 
 /* Reader */
+"Listen" = "聴く";
+"Read" = "読む";
+"Mode" = "モード";
+"Listen or Read" = "聴く／読む";
+"Read shows the pages of EPUB and Markdown books" = "「読む」では EPUB と Markdown のページを表示します";
+"Couldn't Show the Book" = "ブックを表示できません";
 "No Book Open" = "ブックが開かれていません";
 "Double-click a book to start listening." = "ブックをダブルクリックすると読み上げが始まります。";
 "Code not read aloud" = "コード（読み上げません）";
@@ -142,3 +148,6 @@
 "The download failed (%lld)." = "ダウンロードに失敗しました（%lld）。";
 "The download is damaged or isn't the expected file." = "ダウンロードしたファイルが壊れているか、想定したファイルではありません。";
 "The download couldn't be unpacked." = "ダウンロードしたファイルを展開できませんでした。";
+
+/* Quick Look preview */
+"Continue reading in Lectern." = "続きは Lectern で読めます。";

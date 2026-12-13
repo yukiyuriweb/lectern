@@ -30,7 +30,11 @@ public enum BookParser {
             book = try EPUBParser.parse(data: data, fallbackTitle: stem)
         case .markdown:
             guard let text = decode(data) else { throw ParseError.unreadableText }
-            let result = MarkdownParser.parse(text)
+            var result = MarkdownParser.parse(text)
+            // Each chapter's page in reading mode.
+            if let pages = MarkdownPages.pagePaths(text, chapterCount: result.chapters.count) {
+                for i in result.chapters.indices { result.chapters[i].source = pages[i] }
+            }
             book = ParsedBook(content: BookContent(title: result.title ?? stem, authors: result.authors,
                                                    language: TextRules.detectLanguage(result.chapters), chapters: result.chapters))
         case .text:

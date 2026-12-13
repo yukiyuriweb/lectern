@@ -49,6 +49,7 @@ struct LecternCommands: Commands {
     let library: Library
     let player: Player
     @AppStorage(Setting.readerFontSize) private var fontSize = 18.0
+    @AppStorage(Setting.readerMode) private var mode = ReaderMode.listen
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -90,6 +91,12 @@ struct LecternCommands: Commands {
         }
 
         CommandGroup(after: .toolbar) {
+            Toggle("Listen", isOn: Binding(get: { mode == .listen }, set: { if $0 { mode = .listen } }))
+                .keyboardShortcut("1")
+            Toggle("Read", isOn: Binding(get: { mode == .read }, set: { if $0 { mode = .read } }))
+                .keyboardShortcut("2")
+                .disabled(!ReaderMode.available(for: player.item))
+            Divider()
             Button("Bigger Text") { fontSize = min(40, fontSize + 2) }
                 .keyboardShortcut("+")
             Button("Smaller Text") { fontSize = max(12, fontSize - 2) }
@@ -138,6 +145,8 @@ enum SpaceKey {
                   let window = NSApp.keyWindow, window === mainWindow,
                   window.attachedSheet == nil,
                   !(window.firstResponder is NSText),
+                  // Reading mode's page scrolls with Space, and turns to the next document at the end.
+                  !(window.firstResponder is PageWebView),
                   let player, player.item != nil
             else { return event }
             player.togglePlayPause()

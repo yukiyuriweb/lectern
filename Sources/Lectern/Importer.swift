@@ -42,7 +42,11 @@ nonisolated enum Importer {
     /// The book's text, from the cache, or parsed again from the file if the cache was cleared.
     static func loadContent(for item: LibraryItem) throws -> BookContent {
         let cached = Storage.cacheDirectory(for: item.id).appending(path: "content.json")
-        if let content = Storage.load(BookContent.self, from: cached) { return content }
+        // Caches written before chapters recorded their page lack it, which reading mode needs.
+        if let content = Storage.load(BookContent.self, from: cached),
+           !ReaderMode.available(for: item) || content.chapters.allSatisfy({ $0.source != nil }) {
+            return content
+        }
         guard let url = resolve(item) else { throw CocoaError(.fileNoSuchFile) }
         let data = try Data(contentsOf: url)
         let parsed = try BookParser.parse(data: data, filename: url.lastPathComponent)

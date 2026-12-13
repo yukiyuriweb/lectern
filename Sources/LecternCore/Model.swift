@@ -24,10 +24,13 @@ public struct BookContent: Codable, Sendable, Equatable {
 public struct Chapter: Codable, Sendable, Equatable {
     public var title: String?
     public var blocks: [Block]
+    /// For an EPUB, the document in the archive the chapter was read from, which reading mode shows.
+    public var source: String?
 
-    public init(title: String?, blocks: [Block]) {
+    public init(title: String?, blocks: [Block], source: String? = nil) {
         self.title = title
         self.blocks = blocks
+        self.source = source
     }
 
     /// Every sentence of the chapter in reading order; a position's sentence index points into this.

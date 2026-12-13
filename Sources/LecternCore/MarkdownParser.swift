@@ -140,7 +140,7 @@ public enum MarkdownParser {
 
     /// YAML front matter between `---` lines at the top: `title`, and `author` or `authors`
     /// as a string, a `[a, b]` list or `- item` lines. Returns the fields and the number of lines it spans.
-    private static func frontMatter(_ lines: [String]) -> ([String: [String]], Int)? {
+    static func frontMatter(_ lines: [String]) -> ([String: [String]], Int)? {
         guard lines.first?.trimmingCharacters(in: .whitespaces) == "---",
               let end = lines.dropFirst().firstIndex(where: { ["---", "..."].contains($0.trimmingCharacters(in: .whitespaces)) })
         else { return nil }
