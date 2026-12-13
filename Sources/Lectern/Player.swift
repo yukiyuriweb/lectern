@@ -83,7 +83,7 @@ final class Player {
             updateNowPlaying()
             if play { self.play() }
         } catch {
-            library.errorMessage = String(localized: "Couldn't open “\(item.title)”: \(error.localizedDescription)")
+            library.error = AppError(title: String(localized: "Couldn't Open “\(item.title)”"), message: error.localizedDescription)
         }
     }
 
@@ -110,6 +110,9 @@ final class Player {
             savePosition()
         }
         isPlaying = true
+        VoicePreview.stop()
+        // Resuming a paused sentence doesn't go through ensureRunning, which would cancel this.
+        AivisEngine.shared.cancelIdleStop()
         if speakingToken == nil || output?.resume() != true {
             speakCurrent()
         }
@@ -261,7 +264,7 @@ final class Player {
         speakingToken = nil
         isPlaying = false
         AivisEngine.shared.scheduleIdleStop()
-        library.errorMessage = String(localized: "Couldn't read aloud: \(error.localizedDescription)")
+        library.error = AppError(title: String(localized: "Couldn't Read Aloud"), message: error.localizedDescription)
         updateNowPlaying()
     }
 

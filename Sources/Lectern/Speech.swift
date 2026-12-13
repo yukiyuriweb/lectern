@@ -84,9 +84,9 @@ enum VoicePreview {
     private static let system = SystemSpeechOutput()
     private static let aivis = AivisSpeechOutput()
 
-    static func play(language: String, speed: Double) {
-        system.stop()
-        aivis.stop()
+    /// `onError` is called if the sample can't be spoken, e.g. when the engine fails to start.
+    static func play(language: String, speed: Double, onError: @escaping (Error) -> Void) {
+        stop()
         let choice = VoiceChoice.current(language: language)
         // The sample is in the voice's language, whatever the interface language is.
         let name: String
@@ -99,7 +99,15 @@ enum VoicePreview {
             : "Hello. This is \(name), and I'll read your books aloud."
         let output: SpeechOutput = if case .aivis = choice { aivis } else { system }
         output.onFinish = { _ in AivisEngine.shared.scheduleIdleStop() }
-        output.onError = { _ in }
+        output.onError = { error in
+            AivisEngine.shared.scheduleIdleStop()
+            onError(error)
+        }
         output.speak(text, token: 0, language: language, voice: choice, speed: speed, delay: 0, upcoming: [])
+    }
+
+    static func stop() {
+        system.stop()
+        aivis.stop()
     }
 }

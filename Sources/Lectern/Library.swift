@@ -2,6 +2,12 @@ import Foundation
 import LecternCore
 import Observation
 
+/// An error shown in an alert: what failed, and why.
+struct AppError {
+    var title: String
+    var message: String
+}
+
 enum ReadingStatus {
     case unread, reading, finished
 }
@@ -14,7 +20,8 @@ final class Library {
     private(set) var progress: [String: BookProgress] = [:]
     /// Files waiting to be parsed.
     private(set) var pendingImports = 0
-    var errorMessage: String?
+    /// An error to show in the main window.
+    var error: AppError?
 
     init() {
         let file = Storage.load(LibraryFile.self, from: Storage.libraryURL) ?? LibraryFile()
@@ -95,7 +102,7 @@ final class Library {
                 }
             }
             if !failures.isEmpty {
-                errorMessage = failures.joined(separator: "\n")
+                error = AppError(title: String(localized: "Some Files Couldn't Be Added"), message: failures.joined(separator: "\n"))
             }
         }
     }

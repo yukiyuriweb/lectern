@@ -5,6 +5,8 @@ enum InstallState: Equatable {
     case idle
     case downloading(Double)
     case extracting
+    /// Starting the engine for the first time, which downloads its voices and models.
+    case firstStart
     case failed(String)
 }
 
@@ -42,7 +44,7 @@ extension AivisEngine {
     /// Downloads, checks and unpacks the engine, then starts it once to fetch its models and voices.
     func install() async {
         switch installState {
-        case .downloading, .extracting: return
+        case .downloading, .extracting, .firstStart: return
         case .idle, .failed: break
         }
         let work = Storage.caches.appending(path: "aivis-install-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -63,13 +65,17 @@ extension AivisEngine {
             try FileManager.default.createDirectory(at: Storage.support, withIntermediateDirectories: true)
             try? FileManager.default.removeItem(at: Self.installURL)
             try FileManager.default.moveItem(at: engine, to: Self.installURL)
-            installState = .idle
             refreshInstalledState()
 
             // The first start downloads the default voices and a language model (about 1.3 GB).
+            installState = .firstStart
             try await ensureRunning()
             try await refreshSpeakers()
+            installState = .idle
             scheduleIdleStop()
+        } catch is CancellationError {
+            installState = .idle
+            refreshInstalledState()
         } catch {
             installState = .failed(error.localizedDescription)
             refreshInstalledState()
@@ -78,8 +84,14 @@ extension AivisEngine {
 
     /// Stops the engine and deletes Lectern's copy, the engine's data (unless the AivisSpeech app
     /// still uses it) and the log. Japanese goes back to the macOS voice.
-    func uninstall() {
-        stop()
+    func uninstall() async {
+        // Wait for the engine to quit, so it isn't writing to the folders being deleted.
+        if let process = stop() {
+            let deadline = ContinuousClock.now + .seconds(10)
+            while process.isRunning, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
         let fm = FileManager.default
         try? fm.removeItem(at: Self.installURL)
         if !appInstalled { try? fm.removeItem(at: Self.dataURL) }

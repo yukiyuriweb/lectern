@@ -10,13 +10,14 @@ struct SettingsView: View {
     @State private var loadingVoices = false
     @State private var confirmingInstall = false
     @State private var confirmingUninstall = false
+    @State private var error: AppError?
     private let engine = AivisEngine.shared
 
     var body: some View {
         Form {
             Section {
-                voicePicker("Japanese", language: "ja", selection: $japaneseVoice)
-                voicePicker("English", language: "en", selection: $englishVoice)
+                voicePicker("Japanese", language: "ja", selection: previewing($japaneseVoice, language: "ja"))
+                voicePicker("English", language: "en", selection: previewing($englishVoice, language: "en"))
             } header: {
                 Text("Voices")
             } footer: {
@@ -39,6 +40,8 @@ struct SettingsView: View {
                     ProgressView(value: fraction) { Text("Downloading AivisSpeech Engine…") }
                 case .extracting:
                     ProgressView { Text("Installing…") }
+                case .firstStart:
+                    EmptyView()
                 case .failed(let message):
                     Text(message).foregroundStyle(.red)
                 case .idle:
@@ -65,7 +68,10 @@ struct SettingsView: View {
                     }
                     LabeledContent("Models") {
                         Button("Show in Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([AivisEngine.modelsURL])
+                            // The engine creates the folder on its first start; until then show where it goes.
+                            let folder = [AivisEngine.modelsURL, AivisEngine.dataURL]
+                                .first { FileManager.default.fileExists(atPath: $0.path) } ?? URL.applicationSupportDirectory
+                            NSWorkspace.shared.activateFileViewerSelecting([folder])
                         }
                     }
                 }
@@ -90,7 +96,7 @@ struct SettingsView: View {
                 Text("Lectern downloads AivisSpeech Engine \(AivisEngine.version) from GitHub (about 210 MB, 900 MB once installed). Its first start downloads about 1.3 GB of voices and models. While reading, it uses 1.5 GB or more of memory.")
             }
             .confirmationDialog("Uninstall AivisSpeech Engine?", isPresented: $confirmingUninstall) {
-                Button("Uninstall", role: .destructive) { engine.uninstall() }
+                Button("Uninstall", role: .destructive) { Task { await engine.uninstall() } }
             } message: {
                 Text(engine.appInstalled
                     ? "Lectern's copy of the engine is deleted. The voices and models are kept, because the AivisSpeech app uses them."
@@ -105,6 +111,11 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .alert(error?.title ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK") { error = nil }
+        } message: {
+            Text(error?.message ?? "")
+        }
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -135,7 +146,6 @@ struct SettingsView: View {
             }
             .labelsHidden()
             .fixedSize()
-            .onChange(of: selection.wrappedValue) { preview(language) }
 
             Button("Play Sample", systemImage: "speaker.wave.2") { preview(language) }
                 .labelStyle(.iconOnly)
@@ -146,7 +156,7 @@ struct SettingsView: View {
 
     private var isInstalling: Bool {
         switch engine.installState {
-        case .downloading, .extracting: true
+        case .downloading, .extracting, .firstStart: true
         default: false
         }
     }
@@ -165,15 +175,27 @@ struct SettingsView: View {
                 try await engine.ensureRunning()
                 try await engine.refreshSpeakers()
             } catch {
-                player.library.errorMessage = error.localizedDescription
+                self.error = AppError(title: String(localized: "Couldn't Load Voices"), message: error.localizedDescription)
             }
             engine.scheduleIdleStop()
         }
     }
 
+    /// The picker's binding, which plays a sample when you choose a voice. Changes made in code, such
+    /// as uninstalling AivisSpeech resetting the Japanese voice, don't play one.
+    private func previewing(_ value: Binding<String>, language: String) -> Binding<String> {
+        Binding(get: { value.wrappedValue }, set: { newValue in
+            guard newValue != value.wrappedValue else { return }
+            value.wrappedValue = newValue
+            preview(language)
+        })
+    }
+
     /// Lets you hear a voice when choosing it. Pauses the book so the two don't talk over each other.
     private func preview(_ language: String) {
         player.pause()
-        VoicePreview.play(language: language, speed: player.speed)
+        VoicePreview.play(language: language, speed: player.speed) { error in
+            self.error = AppError(title: String(localized: "Couldn't Play the Sample"), message: error.localizedDescription)
+        }
     }
 }

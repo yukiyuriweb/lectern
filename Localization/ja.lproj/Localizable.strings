@@ -46,7 +46,7 @@
 "Yesterday" = "昨日";
 "Some Files Couldn't Be Added" = "追加できなかったファイルがあります";
 "OK" = "OK";
-"Couldn't open “%@”: %@" = "“%1$@”を開けませんでした: %2$@";
+"Couldn't Open “%@”" = "“%@”を開けませんでした";
 
 /* Reader */
 "No Book Open" = "ブックが開かれていません";
@@ -113,7 +113,10 @@
 "Reload Voices" = "音声を読み込み直す";
 "Models" = "モデル";
 "Starting AivisSpeech…" = "AivisSpeech を起動中…";
-"Couldn't read aloud: %@" = "読み上げられませんでした: %@";
+"Couldn't Read Aloud" = "読み上げられませんでした";
+"Couldn't Load Voices" = "声を読み込めませんでした";
+"Couldn't Play the Sample" = "サンプルを再生できませんでした";
+"The audio couldn't be played." = "音声を再生できませんでした。";
 "AivisSpeech Engine isn't installed." = "AivisSpeech Engine がインストールされていません。";
 "AivisSpeech Engine quit while starting." = "AivisSpeech Engine が起動中に終了しました。";
 "AivisSpeech Engine didn't start in time." = "AivisSpeech Engine が時間内に起動しませんでした。";

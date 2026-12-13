@@ -97,6 +97,12 @@ final class SystemSpeechOutput: NSObject, SpeechOutput, AVSpeechSynthesizerDeleg
 /// Synthesizes each sentence with the AivisSpeech Engine and plays the WAV it returns. The next
 /// sentences are synthesized while this one plays, so there is no gap between them.
 final class AivisSpeechOutput: NSObject, SpeechOutput, AVAudioPlayerDelegate {
+    enum OutputError: LocalizedError {
+        case playback
+
+        var errorDescription: String? { String(localized: "The audio couldn't be played.") }
+    }
+
     var onFinish: ((Int) -> Void)?
     var onError: ((Error) -> Void)?
     private var token: Int?
@@ -109,11 +115,16 @@ final class AivisSpeechOutput: NSObject, SpeechOutput, AVAudioPlayerDelegate {
 
     func speak(_ text: String, token: Int, language: String, voice: VoiceChoice, speed: Double,
                delay: TimeInterval, upcoming: [String]) {
-        stop()
-        guard case .aivis(let style) = voice else { return }
+        halt()
+        guard case .aivis(let style) = voice else {
+            cancelSynthesis(keeping: [])
+            return
+        }
         self.token = token
         // The engine's speed range is 0.5–2.0.
         let speed = min(2, max(0.5, speed))
+        // Sentences skipped past would otherwise keep the engine busy before this one.
+        cancelSynthesis(keeping: Set(([text] + upcoming).map { Self.key($0, style: style, speed: speed) }))
         task = Task {
             do {
                 try await AivisEngine.shared.ensureRunning()
@@ -124,7 +135,7 @@ final class AivisSpeechOutput: NSObject, SpeechOutput, AVAudioPlayerDelegate {
                 let player = try AVAudioPlayer(data: data)
                 player.delegate = self
                 audio = player
-                if !paused { player.play() }
+                if !paused, !player.play() { throw OutputError.playback }
             } catch is CancellationError {
             } catch {
                 guard self.token == token else { return }
@@ -142,11 +153,17 @@ final class AivisSpeechOutput: NSObject, SpeechOutput, AVAudioPlayerDelegate {
     func resume() -> Bool {
         guard token != nil else { return false }
         paused = false
-        audio?.play()
+        if let audio, !audio.play() { return false }
         return true
     }
 
     func stop() {
+        halt()
+        cancelSynthesis(keeping: [])
+    }
+
+    /// Stops the sentence being spoken, but not the synthesis of the ones prepared after it.
+    private func halt() {
         task?.cancel()
         task = nil
         audio?.stop()
@@ -155,18 +172,29 @@ final class AivisSpeechOutput: NSObject, SpeechOutput, AVAudioPlayerDelegate {
         paused = false
     }
 
+    private func cancelSynthesis(keeping keys: Set<String>) {
+        for (key, running) in inFlight where !keys.contains(key) {
+            running.cancel()
+            inFlight[key] = nil
+        }
+    }
+
+    private static func key(_ text: String, style: Int, speed: Double) -> String {
+        "\(style)|\(speed)|\(text)"
+    }
+
     /// Starts synthesizing a sentence that is likely to be needed soon.
     func prepare(_ text: String, style: Int, speed: Double) {
         Task { _ = try? await audio(for: text, style: style, speed: speed) }
     }
 
     private func audio(for text: String, style: Int, speed: Double) async throws -> Data {
-        let key = "\(style)|\(speed)|\(text)"
+        let key = Self.key(text, style: style, speed: speed)
         if let data = cache[key] { return data }
         if let running = inFlight[key] { return try await running.value }
         let running = Task.detached { try await AivisEngine.synthesize(text, style: style, speed: speed) }
         inFlight[key] = running
-        defer { inFlight[key] = nil }
+        defer { if inFlight[key] == running { inFlight[key] = nil } }
         let data = try await running.value
         cache[key] = data
         cacheOrder.append(key)

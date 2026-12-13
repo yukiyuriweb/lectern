@@ -84,7 +84,7 @@ final class AivisEngine {
 
     /// Starts the engine unless it is already answering. Waits until it answers.
     func ensureRunning() async throws {
-        idleStop?.cancel()
+        cancelIdleStop()
         if state == .running, await Self.ping() { return }
         if await Self.ping() {
             state = .running
@@ -110,6 +110,8 @@ final class AivisEngine {
         FileManager.default.createFile(atPath: Self.logURL.path, contents: nil)
         let log = try? FileHandle(forWritingTo: Self.logURL)
 
+        // stop() may have cancelled this before it got to run: don't start an engine nobody will stop.
+        try Task.checkCancellation()
         let p = Process()
         p.executableURL = executable
         // --disable_sentry: the engine would otherwise send its error reports over the network.
@@ -129,22 +131,34 @@ final class AivisEngine {
         process = p
         UserDefaults.standard.set(Int(p.processIdentifier), forKey: Self.pidKey)
 
-        // The first start downloads about 900 MB of models, so allow a long time.
-        let deadline = ContinuousClock.now + .seconds(900)
-        while ContinuousClock.now < deadline {
-            if !p.isRunning {
-                state = .stopped
-                throw EngineError.exited
+        do {
+            // The first start downloads about 900 MB of models, so allow a long time.
+            let deadline = ContinuousClock.now + .seconds(900)
+            while ContinuousClock.now < deadline {
+                if !p.isRunning {
+                    state = .stopped
+                    throw EngineError.exited
+                }
+                let answered = await Self.ping()
+                try Task.checkCancellation()
+                if answered {
+                    state = .running
+                    try? await refreshSpeakers()
+                    return
+                }
+                try await Task.sleep(for: .milliseconds(500))
             }
-            if await Self.ping() {
-                state = .running
-                try? await refreshSpeakers()
-                return
+            throw EngineError.timedOut
+        } catch {
+            // Cancelled by stop() or timed out: make sure the process this started doesn't outlive it.
+            if p.isRunning { p.terminate() }
+            if process === p {
+                process = nil
+                UserDefaults.standard.removeObject(forKey: Self.pidKey)
             }
-            try await Task.sleep(for: .milliseconds(500))
+            state = isInstalled ? .stopped : .notInstalled
+            throw error
         }
-        stop()
-        throw EngineError.timedOut
     }
 
     func refreshInstalledState() {
@@ -160,7 +174,7 @@ final class AivisEngine {
 
     /// Stops the engine a while after reading pauses, if Lectern started it.
     func scheduleIdleStop() {
-        idleStop?.cancel()
+        cancelIdleStop()
         guard process != nil else { return }
         idleStop = Task { [weak self] in
             try? await Task.sleep(for: Self.idleTimeout)
@@ -169,15 +183,22 @@ final class AivisEngine {
         }
     }
 
-    /// Stops the engine if Lectern started it.
-    func stop() {
+    func cancelIdleStop() {
         idleStop?.cancel()
+        idleStop = nil
+    }
+
+    /// Stops the engine if Lectern started it. Returns the process being stopped, if any.
+    @discardableResult
+    func stop() -> Process? {
+        cancelIdleStop()
         starting?.cancel()
-        guard let process else { return }
+        guard let process else { return nil }
         process.terminate()
         self.process = nil
         UserDefaults.standard.removeObject(forKey: Self.pidKey)
         state = isInstalled ? .stopped : .notInstalled
+        return process
     }
 
     /// An engine Lectern started but didn't stop (e.g. after a crash) would keep its memory forever.
