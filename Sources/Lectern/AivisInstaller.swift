@@ -1,0 +1,162 @@
+import CryptoKit
+import Foundation
+
+enum InstallState: Equatable {
+    case idle
+    case downloading(Double)
+    case extracting
+    /// Starting the engine for the first time, which downloads its voices and models.
+    case firstStart
+    case failed(String)
+}
+
+/// Downloads AivisSpeech Engine into Lectern's folder, and removes it again.
+///
+/// The version is pinned to one Lectern was tested with, and the download is checked against the
+/// release's SHA-256 before it is unpacked.
+extension AivisEngine {
+    static let version = "1.3.1"
+    static let downloadURL = URL(string: "https://github.com/Aivis-Project/AivisSpeech-Engine/releases/download/1.3.1/AivisSpeech-Engine-macOS-arm64-1.3.1.7z.001")!
+    nonisolated static let downloadSHA256 = "467d0414defed2ddc3896f6ddb07f07420299a7e93edb2653ad20573cb36fb96"
+
+    enum InstallError: LocalizedError {
+        case download(Int), checksum, unpack
+
+        var errorDescription: String? {
+            switch self {
+            case .download(let status): String(localized: "The download failed (\(status)).")
+            case .checksum: String(localized: "The download is damaged or isn't the expected file.")
+            case .unpack: String(localized: "The download couldn't be unpacked.")
+            }
+        }
+    }
+
+    /// Lectern's own copy of the engine, as opposed to one inside the AivisSpeech app.
+    var hasOwnCopy: Bool {
+        FileManager.default.isExecutableFile(atPath: Self.installURL.appending(path: "run").path)
+    }
+
+    /// The AivisSpeech app is installed: it shares the engine's data folder, so uninstalling keeps that.
+    var appInstalled: Bool {
+        Self.candidates.dropFirst().contains { FileManager.default.isExecutableFile(atPath: $0.path) }
+    }
+
+    /// Downloads, checks and unpacks the engine, then starts it once to fetch its models and voices.
+    func install() async {
+        switch installState {
+        case .downloading, .extracting, .firstStart: return
+        case .idle, .failed: break
+        }
+        let work = Storage.caches.appending(path: "aivis-install-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: work) }
+        do {
+            try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+            installState = .downloading(0)
+            let archive = try await download(to: work)
+
+            installState = .extracting
+            let unpacked = work.appending(path: "unpacked", directoryHint: .isDirectory)
+            try await Task.detached {
+                try Self.verify(archive)
+                try Self.unpack(archive, into: unpacked)
+            }.value
+            let engine = unpacked.appending(path: "macOS-arm64", directoryHint: .isDirectory)
+            guard FileManager.default.isExecutableFile(atPath: engine.appending(path: "run").path) else { throw InstallError.unpack }
+            try FileManager.default.createDirectory(at: Storage.support, withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: Self.installURL)
+            try FileManager.default.moveItem(at: engine, to: Self.installURL)
+            refreshInstalledState()
+
+            // The first start downloads the default voices and a language model (about 1.3 GB).
+            installState = .firstStart
+            try await ensureRunning()
+            try await refreshSpeakers()
+            installState = .idle
+            scheduleIdleStop()
+        } catch is CancellationError {
+            installState = .idle
+            refreshInstalledState()
+        } catch {
+            installState = .failed(error.localizedDescription)
+            refreshInstalledState()
+        }
+    }
+
+    /// Stops the engine and deletes Lectern's copy, the engine's data (unless the AivisSpeech app
+    /// still uses it) and the log. Japanese goes back to the macOS voice.
+    func uninstall() async {
+        // Wait for the engine to quit, so it isn't writing to the folders being deleted.
+        if let process = stop() {
+            let deadline = ContinuousClock.now + .seconds(10)
+            while process.isRunning, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        let fm = FileManager.default
+        try? fm.removeItem(at: Self.installURL)
+        if !appInstalled { try? fm.removeItem(at: Self.dataURL) }
+        try? fm.removeItem(at: Self.logURL)
+        if !appInstalled {
+            speakers = []
+            UserDefaults.standard.removeObject(forKey: Self.speakersKey)
+            if UserDefaults.standard.string(forKey: Setting.japaneseVoice)?.hasPrefix(VoiceChoice.aivisPrefix) == true {
+                UserDefaults.standard.removeObject(forKey: Setting.japaneseVoice)
+            }
+        }
+        installState = .idle
+        refreshInstalledState()
+    }
+
+    private func download(to directory: URL) async throws -> URL {
+        let progress = DownloadProgress()
+        let watcher = Task { [weak self] in
+            while !Task.isCancelled {
+                if let fraction = progress.fraction { self?.installState = .downloading(fraction) }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+        }
+        defer { watcher.cancel() }
+        let (temporary, response) = try await URLSession.shared.download(from: Self.downloadURL, delegate: progress)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw InstallError.download(status) }
+        let archive = directory.appending(path: Self.downloadURL.lastPathComponent)
+        try FileManager.default.moveItem(at: temporary, to: archive)
+        return archive
+    }
+
+    nonisolated private static func verify(_ archive: URL) throws {
+        let handle = try FileHandle(forReadingFrom: archive)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
+        let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        guard digest == downloadSHA256 else { throw InstallError.checksum }
+    }
+
+    /// macOS's tar (libarchive) reads 7z archives.
+    nonisolated private static func unpack(_ archive: URL, into directory: URL) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let tar = Process()
+        tar.executableURL = URL(filePath: "/usr/bin/tar")
+        tar.arguments = ["-xf", archive.path, "-C", directory.path]
+        tar.standardOutput = FileHandle.nullDevice
+        tar.standardError = FileHandle.nullDevice
+        try tar.run()
+        tar.waitUntilExit()
+        guard tar.terminationStatus == 0 else { throw InstallError.unpack }
+    }
+}
+
+/// Reports a download's progress, read by polling.
+nonisolated private final class DownloadProgress: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: URLSessionTask?
+
+    var fraction: Double? {
+        lock.withLock { task.map { $0.progress.fractionCompleted } }
+    }
+
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        lock.withLock { self.task = task }
+    }
+}

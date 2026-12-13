@@ -37,6 +37,7 @@ struct LecternApp: App {
         Settings {
             SettingsView()
                 .environment(library)
+                .environment(player)
         }
     }
 }
@@ -51,6 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Reading aloud goes on, and is controlled from the menu bar, after the window is closed.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        AivisEngine.shared.stop()
+    }
 }
 
 struct LecternCommands: Commands {
