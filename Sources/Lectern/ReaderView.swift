@@ -29,7 +29,8 @@ struct ReaderView: View {
             }
         }
         .navigationTitle(player.item?.title ?? String(localized: "Lectern"))
-        .navigationSubtitle(player.chapterTitle ?? "")
+        .navigationSubtitle(AivisEngine.shared.state == .starting && player.isPlaying
+            ? String(localized: "Starting AivisSpeech…") : player.chapterTitle ?? "")
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 Picker("Mode", selection: Binding(get: { ReaderMode.available(for: player.item) ? mode : .listen }, set: { mode = $0 })) {

@@ -63,14 +63,10 @@ enum Voices {
             .sorted { ($0.quality.rawValue, $1.name) > ($1.quality.rawValue, $0.name) }
     }
 
-    /// The chosen voice for the book's language; the system voice for it when none is chosen or the
+    /// A macOS voice by identifier; the system voice for the language when none is given or the
     /// chosen one has been removed.
-    static func voice(language: String) -> AVSpeechSynthesisVoice? {
-        let key = language == "ja" ? Setting.japaneseVoice : language == "en" ? Setting.englishVoice : nil
-        if let key, let id = UserDefaults.standard.string(forKey: key), !id.isEmpty,
-           let voice = AVSpeechSynthesisVoice(identifier: id) {
-            return voice
-        }
+    static func voice(identifier: String?, language: String) -> AVSpeechSynthesisVoice? {
+        if let identifier, let voice = AVSpeechSynthesisVoice(identifier: identifier) { return voice }
         let current = AVSpeechSynthesisVoice.currentLanguageCode()
         let code = current.hasPrefix(language) ? current : language == "ja" ? "ja-JP" : language == "en" ? "en-US" : language
         return AVSpeechSynthesisVoice(language: code) ?? AVSpeechSynthesisVoice(language: nil)
@@ -82,5 +78,38 @@ enum Voices {
         case .enhanced: String(localized: "\(voice.name) (Enhanced)")
         default: voice.name
         }
+    }
+}
+
+/// Speaks a short sample in the voice chosen for a language, at the current speed.
+enum VoicePreview {
+    private static let system = SystemSpeechOutput()
+    private static let aivis = AivisSpeechOutput()
+
+    /// `onError` is called if the sample can't be spoken, e.g. when the engine fails to start.
+    static func play(language: String, speed: Double, onError: @escaping (Error) -> Void) {
+        stop()
+        let choice = VoiceChoice.current(language: language)
+        // The sample is in the voice's language, whatever the interface language is.
+        let name: String
+        switch choice {
+        case .system(let id): name = Voices.voice(identifier: id, language: language)?.name ?? ""
+        case .aivis(let style): name = AivisEngine.shared.name(ofStyle: style) ?? "AivisSpeech"
+        }
+        let text = language == "ja"
+            ? "こんにちは。\(name)の声で、ブックを読み上げます。"
+            : "Hello. This is \(name), and I'll read your books aloud."
+        let output: SpeechOutput = if case .aivis = choice { aivis } else { system }
+        output.onFinish = { _ in AivisEngine.shared.scheduleIdleStop() }
+        output.onError = { error in
+            AivisEngine.shared.scheduleIdleStop()
+            onError(error)
+        }
+        output.speak(text, token: 0, language: language, voice: choice, speed: speed, delay: 0, upcoming: [])
+    }
+
+    static func stop() {
+        system.stop()
+        aivis.stop()
     }
 }
