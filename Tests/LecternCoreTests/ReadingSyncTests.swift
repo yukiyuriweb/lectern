@@ -24,6 +24,12 @@ struct ReadingSyncTests {
         #expect(ReadingSync.sentence(atText: "It was a dark   and stormy\nnight.", in: Self.chapter) == 5)
     }
 
+    @Test func clickedTextStartsInItsOwnSentence() {
+        // A click lands inside a sentence: reading starts at that sentence, even if the next starts soon after.
+        #expect(ReadingSync.sentence(atText: "とんと見当がつかぬ。名前は", in: Self.chapter, startingNext: false) == 3)
+        #expect(ReadingSync.sentence(atText: "名前はまだ無い。どこで", in: Self.chapter, startingNext: false) == 2)
+    }
+
     @Test func fallsBackToShorterSnippets() {
         // Text the parser dropped (a figure caption it did not keep, say) after the start still matches.
         #expect(ReadingSync.sentence(atText: "The rain fell. [Figure 3: a storm]", in: Self.chapter) == 6)

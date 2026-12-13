@@ -9,8 +9,9 @@ Add EPUB, Markdown and plain text files, press play, and Lectern reads them one 
 - EPUB chapters follow the book's reading order and table of contents; ruby readings (furigana) are not read twice
 - Markdown is split into chapters at `#` and `##` headings; markup, link addresses, code blocks and tables are not read aloud
 - Plain text in UTF-8 or Shift_JIS, including Aozora Bunko files with their ruby and notes removed
-- The sentence being read is highlighted in the cover's colour and kept in view; click any sentence to read from there
-- Two modes, switched in the toolbar or with ⌘1 and ⌘2: Listen shows the text that is read aloud; Read shows an EPUB's own pages, with its images, tables, equations and styles (and dark mode), and Markdown as formatted pages with its images, code and tables. Both keep the same place: scroll in Read and Play continues from the top of the page, and while reading aloud the page follows the sentence. In Read, Space pages through the book
+- The window shows the book's own pages: an EPUB with its images, tables, equations and styles (and dark mode), Markdown as formatted pages with its images, code and tables, and plain text as pages of its paragraphs. Space pages through the book
+- Listening is controlled from the menu bar, and goes on with the window closed (⌘P plays and pauses in the window): the book and chapter, play and skip, speed, the sleep timer, a bookmark, and the books read most recently
+- Reading and listening keep the same place: scroll and Play continues from the top of the page; double-click a sentence (or choose Read Aloud from Here) to read from there; while reading aloud, the sentence is highlighted in the cover's colour and the page follows it
 - Speed from 0.5× to 2.5×, previous and next sentence, previous and next chapter, a pause between chapters
 - Choose the Japanese and English voices, including Enhanced and Premium ones, and hear a sample when you pick one
 - Optionally, natural Japanese voices from AivisSpeech, installed from Settings and run only while you listen

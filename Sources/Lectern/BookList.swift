@@ -40,7 +40,7 @@ struct BookList: View {
                 Button("Remove from Library") { remove(ids) }
             }
         } primaryAction: { ids in
-            if let id = ids.first, let item = library.book(id) { open(item, play: true) }
+            if let id = ids.first, let item = library.book(id) { open(item, play: false) }
         }
         .onDeleteCommand { remove(selection) }
         .onCopyCommand {

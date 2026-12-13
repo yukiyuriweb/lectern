@@ -39,7 +39,9 @@ public enum BookParser {
                                                    language: TextRules.detectLanguage(result.chapters), chapters: result.chapters))
         case .text:
             guard let text = decode(data) else { throw ParseError.unreadableText }
-            let result = PlainTextParser.parse(text)
+            var result = PlainTextParser.parse(text)
+            // Each chapter's page in reading mode, made from the parsed text.
+            for i in result.chapters.indices { result.chapters[i].source = MarkdownPages.pagePath(i) }
             book = ParsedBook(content: BookContent(title: result.title ?? stem, authors: result.authors,
                                                    language: TextRules.detectLanguage(result.chapters), chapters: result.chapters))
         }

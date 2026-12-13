@@ -10,7 +10,6 @@ enum Setting {
     static let readerFontSize = "readerFontSize"
     static let lastBookID = "lastBookID"
     static let showInspector = "showInspector"
-    static let readerMode = "readerMode"
 
     static func register() {
         UserDefaults.standard.register(defaults: [

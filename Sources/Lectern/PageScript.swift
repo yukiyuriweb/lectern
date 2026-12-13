@@ -184,6 +184,25 @@ enum PageScript {
           user, text: user ? topText() : '', top: scrollY <= 1, bottom: scrollY >= max - 1,
         });
       };
+      // The text from a point on the page: what was clicked, for reading aloud from there.
+      const textAt = (x, y) => {
+        const caret = document.caretRangeFromPoint(x, y);
+        if (!caret) return '';
+        const idx = getIndex(), node = caret.startContainer, offset = caret.startOffset;
+        for (let k = 0; k < idx.nodes.length; k++) {
+          const n = idx.nodes[k];
+          if (n === node ? idx.offsets[k] >= offset : node.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING)
+            return idx.text.slice(k, k + 48);
+        }
+        return '';
+      };
+      addEventListener('dblclick', (e) => {
+        webkit.messageHandlers.position.postMessage({ kind: 'start', text: textAt(e.clientX, e.clientY) });
+      });
+      addEventListener('contextmenu', (e) => {
+        webkit.messageHandlers.position.postMessage({ kind: 'context', text: textAt(e.clientX, e.clientY) });
+      });
+
       let timer = null;
       addEventListener('scroll', () => {
         clearTimeout(timer);

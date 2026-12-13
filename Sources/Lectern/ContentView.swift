@@ -68,7 +68,7 @@ struct ContentView: View {
             Text(library.error?.message ?? "")
         }
         .task {
-            SpaceKey.install(player)
+            PlayPauseKeys.install(player)
             library.rescanAll()
             if player.item == nil, let item = library.book(UserDefaults.standard.string(forKey: Setting.lastBookID)) {
                 await player.open(item)
