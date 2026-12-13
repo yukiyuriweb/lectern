@@ -26,6 +26,7 @@ struct LecternApp: App {
 
         Settings {
             SettingsView()
+                .environment(library)
                 .environment(player)
         }
     }

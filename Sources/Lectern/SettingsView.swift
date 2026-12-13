@@ -2,6 +2,7 @@ import AVFoundation
 import SwiftUI
 
 struct SettingsView: View {
+    @Environment(Library.self) private var library
     @Environment(Player.self) private var player
     @AppStorage(Setting.japaneseVoice) private var japaneseVoice = ""
     @AppStorage(Setting.englishVoice) private var englishVoice = ""
@@ -109,6 +110,44 @@ struct SettingsView: View {
                 }
                 Toggle("Say when code or a table is skipped", isOn: $announceSkipped)
             }
+
+            Section {
+                ForEach(library.folders) { folder in
+                    LabeledContent {
+                        Menu("Folder Actions", systemImage: "ellipsis.circle") {
+                            Button("Rescan") { library.rescan(folder) }
+                            Button("Show in Finder") {
+                                // The bookmark follows the folder if it was moved since the last scan.
+                                let path = Importer.resolve(folder)?.path ?? folder.path
+                                NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: path)
+                            }
+                            Divider()
+                            Button("Remove Folder", role: .destructive) {
+                                // The open book goes with its folder, as when removing books from the list.
+                                if player.item?.folderID == folder.id { player.close() }
+                                library.removeFolder(folder.id)
+                            }
+                        }
+                        .labelStyle(.iconOnly)
+                        .menuStyle(.button)
+                        .buttonStyle(.borderless)
+                        .fixedSize()
+                    } label: {
+                        Text(folder.name)
+                        Text(folder.path)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .badge(library.books.count { $0.folderID == folder.id })
+                }
+                Button("Add Folder…") { FilePanels.addFolder(to: library) }
+            } header: {
+                Text("Folders")
+            } footer: {
+                Text("Lectern adds the books in these folders and checks them for new ones each time it opens. Removing a folder removes its books from the library.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .alert(error?.title ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
@@ -117,6 +156,8 @@ struct SettingsView: View {
             Text(error?.message ?? "")
         }
         .frame(width: 480)
+        // As tall as its content, up to the screen's height; beyond that the form scrolls.
+        .frame(maxHeight: (NSScreen.main?.visibleFrame.height ?? 800) - 100)
         .fixedSize(horizontal: false, vertical: true)
     }
 

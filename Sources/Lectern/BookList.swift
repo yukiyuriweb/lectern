@@ -4,21 +4,13 @@ import SwiftUI
 struct BookList: View {
     @Environment(Library.self) private var library
     @Environment(Player.self) private var player
-    let filter: SidebarItem
+    let filter: BookFilter
     let search: String
     @Binding var selection: Set<String>
 
     private var items: [LibraryItem] {
         library.books
-            .filter { item in
-                switch filter {
-                case .all: true
-                case .unread: library.status(item) == .unread
-                case .reading: library.status(item) == .reading
-                case .finished: library.status(item) == .finished
-                case .folder(let id): item.folderID == id
-                }
-            }
+            .filter { item in filter.status.map { library.status(item) == $0 } ?? true }
             .filter { search.isEmpty || $0.title.localizedStandardContains(search) || $0.authorLine.localizedStandardContains(search) }
             .sorted { (library.lastRead($0) ?? $0.addedAt) > (library.lastRead($1) ?? $1.addedAt) }
     }

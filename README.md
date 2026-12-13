@@ -4,8 +4,8 @@ A native macOS app that reads your own ebooks and documents aloud, like an audio
 
 Add EPUB, Markdown and plain text files, press play, and Lectern reads them one sentence at a time while the reader follows along. Everything happens on your Mac: there is no account and no cost, and nothing is sent over the network (the optional AivisSpeech voices are downloaded once when you install them).
 
-- A library with covers, progress and estimated time left; filter by unread, reading and finished, or by folder, and search by title or author
-- Add files by dragging them in or with File > Add Books; add a folder and Lectern picks up new books in it each time it opens
+- A library with covers, progress and estimated time left; filter by unread, reading and finished, and search by title or author
+- Add files by dragging them in or with File > Add Books; add a folder and Lectern picks up new books in it each time it opens (manage folders in Settings)
 - EPUB chapters follow the book's reading order and table of contents; ruby readings (furigana) are not read twice
 - Markdown is split into chapters at `#` and `##` headings; markup, link addresses, code blocks and tables are not read aloud
 - Plain text in UTF-8 or Shift_JIS, including Aozora Bunko files with their ruby and notes removed

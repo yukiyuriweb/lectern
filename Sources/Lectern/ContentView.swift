@@ -1,31 +1,60 @@
 import SwiftUI
 
-enum SidebarItem: Hashable {
+enum BookFilter: CaseIterable, Hashable {
     case all, unread, reading, finished
-    case folder(UUID)
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .all: "All"
+        case .unread: "Unread"
+        case .reading: "Reading"
+        case .finished: "Finished"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .all: "books.vertical"
+        case .unread: "book.closed"
+        case .reading: "book"
+        case .finished: "checkmark.circle"
+        }
+    }
+
+    var status: ReadingStatus? {
+        switch self {
+        case .all: nil
+        case .unread: .unread
+        case .reading: .reading
+        case .finished: .finished
+        }
+    }
 }
 
 struct ContentView: View {
     @Environment(Library.self) private var library
     @Environment(Player.self) private var player
-    @State private var sidebar: SidebarItem? = .all
+    @State private var filter: BookFilter = .all
     @State private var selection: Set<String> = []
     @State private var search = ""
-    @State private var showInspector = false
+    @AppStorage(Setting.showInspector) private var showInspector = true
 
     var body: some View {
         @Bindable var library = library
         NavigationSplitView {
-            Sidebar(selection: $sidebar)
-                .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 280)
-        } content: {
-            BookList(filter: sidebar ?? .all, search: search, selection: $selection)
-                .searchable(text: $search, prompt: Text("Title or Author"))
-                .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 480)
+            VStack(spacing: 0) {
+                BookFilterBar(selection: $filter)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                BookList(filter: filter, search: search, selection: $selection)
+                    .frame(maxHeight: .infinity)
+            }
+            .searchable(text: $search, placement: .sidebar, prompt: Text("Title or Author"))
+            .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 480)
         } detail: {
             ReaderView(showInspector: $showInspector)
         }
-        .frame(minWidth: 920, minHeight: 560)
+        .frame(minWidth: 720, minHeight: 560)
         .background(MainWindowReader())
         .dropDestination(for: URL.self) { urls, _ in
             library.add(urls)
@@ -49,47 +78,56 @@ struct ContentView: View {
     }
 }
 
-struct Sidebar: View {
-    @Environment(Library.self) private var library
-    @Binding var selection: SidebarItem?
+/// All, Unread, Reading, Finished: glass buttons above the book list, the selected one labelled (as in Rejoin).
+struct BookFilterBar: View {
+    @Binding var selection: BookFilter
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focusedFilter: BookFilter?
+    @State private var hasReceivedFocus = false
 
     var body: some View {
-        List(selection: $selection) {
-            Section("Library") {
-                row("All Books", "books.vertical", .all, count: library.books.count)
-                row("Unread", "book.closed", .unread, count: count(.unread))
-                row("Reading", "book", .reading, count: count(.reading))
-                row("Finished", "checkmark.circle", .finished, count: count(.finished))
-            }
-            if !library.folders.isEmpty {
-                Section("Folders") {
-                    ForEach(library.folders) { folder in
-                        Label(folder.name, systemImage: "folder")
-                            .badge(library.books.count { $0.folderID == folder.id })
-                            .tag(SidebarItem.folder(folder.id))
-                            .help(folder.path)
+        GlassEffectContainer(spacing: 6) {
+            HStack(spacing: 8) {
+                ForEach(BookFilter.allCases, id: \.self) { filter in
+                    let selected = selection == filter
+                    Button { selection = filter } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: filter.symbol)
+                                .font(.system(size: 14, weight: .semibold))
+                            if selected {
+                                Text(filter.label)
+                                    .font(.callout.weight(.semibold))
+                                    .lineLimit(1)
+                                    .transition(.opacity)
+                            }
+                        }
+                        .foregroundStyle(selected ? .primary : .secondary)
+                        .frame(minWidth: 42, maxWidth: selected ? .infinity : 42, minHeight: 32)
+                        .contentShape(.rect(cornerRadius: 10))
+                        .glassEffect(
+                            .regular.tint(selected ? Color.accentColor.opacity(0.35) : nil).interactive(),
+                            in: .rect(cornerRadius: 10)
+                        )
                     }
+                    .buttonStyle(.plain)
+                    .focused($focusedFilter, equals: filter)
+                    .help(Text(filter.label))
+                    .accessibilityLabel(Text(filter.label))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
         }
-        .contextMenu(forSelectionType: SidebarItem.self) { items in
-            if case .folder(let id)? = items.first, let folder = library.folders.first(where: { $0.id == id }) {
-                Button("Rescan") { library.rescan(folder) }
-                Button("Show in Finder") { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: folder.path) }
-                Divider()
-                Button("Remove Folder") {
-                    if selection == .folder(id) { selection = .all }
-                    library.removeFolder(id)
-                }
+        .onChange(of: focusedFilter) { _, focused in
+            guard focused != nil, !hasReceivedFocus else { return }
+            hasReceivedFocus = true
+            // The first button can receive focus automatically when the window opens.
+            switch NSApp.currentEvent?.type {
+            case .keyDown, .leftMouseDown, .leftMouseUp: break
+            default: focusedFilter = nil
             }
         }
-    }
-
-    private func count(_ status: ReadingStatus) -> Int {
-        library.books.count { library.status($0) == status }
-    }
-
-    private func row(_ title: LocalizedStringKey, _ image: String, _ item: SidebarItem, count: Int) -> some View {
-        Label(title, systemImage: image).badge(count).tag(item)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: selection)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Book Filter")
     }
 }
