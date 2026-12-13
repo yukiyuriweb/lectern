@@ -54,6 +54,16 @@ private struct NowPlayingCard: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
+                // Reading waits for the engine, which takes a few seconds (minutes on its first start).
+                if AivisEngine.shared.state == .starting, player.isPlaying {
+                    Label {
+                        Text("Starting AivisSpeech…")
+                    } icon: {
+                        ProgressView().controlSize(.mini)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
                 ProgressView(value: library.fraction(item))
                     .tint(Covers.tint(for: item))
                 Text("\(library.fraction(item).formatted(.percent.precision(.fractionLength(0)))) · \(BookRow.duration(library.remainingTime(item, speed: player.speed))) left")
