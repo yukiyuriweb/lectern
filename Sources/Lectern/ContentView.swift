@@ -63,7 +63,7 @@ struct ContentView: View {
         .alert(shownError?.title ?? "", isPresented: Binding(
             get: { shownError != nil }, set: { if !$0 { dismissError() } }
         )) {
-            Button("OK") { dismissError() }
+            Button("OK") {}
         } message: {
             Text(shownError?.message ?? "")
         }
