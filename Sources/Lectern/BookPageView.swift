@@ -120,6 +120,9 @@ struct BookWebView: NSViewRepresentable {
         private var loaded = false
         /// Where to scroll once the document being loaded has finished.
         private var pending: Target?
+        /// The document being loaded was chosen here (a key at the end of a page), not by the
+        /// reader: once shown, it becomes the reading position.
+        private var reportOnLoad = false
         /// The position the page shows, so a change made here isn't sent back to the page.
         private var known: (chapter: Int, sentence: Int)?
         private var isPlaying = false
@@ -165,9 +168,10 @@ struct BookWebView: NSViewRepresentable {
             }
         }
 
-        private func load(_ index: Int, _ target: Target) {
+        private func load(_ index: Int, _ target: Target, report: Bool = false) {
             guard package.spine.indices.contains(index) else { return }
             pending = target
+            reportOnLoad = report
             loaded = false
             webView?.load(URLRequest(url: EPUBPackage.url(forEntry: package.spine[index])))
         }
@@ -259,10 +263,10 @@ struct BookWebView: NSViewRepresentable {
             switch (event.keyCode, modifiers) {
             case (49, []), (121, []), (125, []):
                 guard atBottom, spineIndex + 1 < package.spine.count else { return false }
-                load(spineIndex + 1, .top)
+                load(spineIndex + 1, .top, report: true)
             case (49, [.shift]), (116, []), (126, []):
                 guard atTop, spineIndex > 0 else { return false }
-                load(spineIndex - 1, .bottom)
+                load(spineIndex - 1, .bottom, report: true)
             default:
                 return false
             }
@@ -274,8 +278,11 @@ struct BookWebView: NSViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
             guard let url = action.request.url, url.scheme != EPUBPackage.scheme else { return decisionHandler(.allow) }
-            // Links out of the book (web pages, mail) go to the default app.
-            if action.navigationType == .linkActivated { NSWorkspace.shared.open(url) }
+            // Links out of the book go to the default app, but only web pages and mail: a book
+            // shouldn't open local files or other apps' URL schemes.
+            if action.navigationType == .linkActivated, ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") {
+                NSWorkspace.shared.open(url)
+            }
             decisionHandler(.cancel)
         }
 
@@ -292,6 +299,10 @@ struct BookWebView: NSViewRepresentable {
             if let pending {
                 self.pending = nil
                 apply(pending)
+                if reportOnLoad {
+                    reportOnLoad = false
+                    webView.evaluateJavaScript("lecternReport(true)", in: nil, in: .defaultClient)
+                }
             } else {
                 // A link was followed: what it shows becomes the reading position.
                 webView.evaluateJavaScript("lecternReport(true)", in: nil, in: .defaultClient)
