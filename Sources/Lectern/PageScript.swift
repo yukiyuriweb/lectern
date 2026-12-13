@@ -93,7 +93,9 @@ enum PageScript {
         for (const el of document.querySelectorAll('[data-lectern-pseudo]')) delete el.dataset.lecternPseudo;
       };
       const ready = () => document.documentElement.classList.add('lectern-ready');
-      addEventListener('load', () => { try { if (dark.matches) darken(); } finally { ready(); } });
+      const loaded = () => { try { if (dark.matches) darken(); } finally { ready(); } };
+      // Injected at document end, which can come after load on a page with nothing left to fetch.
+      if (document.readyState === 'complete') loaded(); else addEventListener('load', loaded, { once: true });
       setTimeout(ready, 3000);  // never leave the page hidden, even if load is slow
       dark.addEventListener('change', () => { restore(); if (dark.matches) darken(); });
 

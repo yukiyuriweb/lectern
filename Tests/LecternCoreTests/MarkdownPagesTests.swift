@@ -119,4 +119,31 @@ struct MarkdownPagesTests {
         let book = try BookParser.parse(data: Data("# A\n\nOne.\n\n# B\n\nTwo.\n".utf8), filename: "x.md")
         #expect(book.content.chapters.map(\.source) == ["lectern-page-0.html", "lectern-page-1.html"])
     }
+
+    /// Pages may load files next to the Markdown file, but nothing outside its folder.
+    @Test func resourcesStayInsideTheBooksFolder() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "lectern-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let book = root.appending(path: "book", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: book.appending(path: "images"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data("inside".utf8).write(to: book.appending(path: "images/a.png"))
+        try Data("secret".utf8).write(to: root.appending(path: "secret.txt"))
+        let pages = MarkdownPages(text: "# One\n\n![a](images/a.png)\n", directory: book)
+
+        #expect(try pages.resource(at: EPUBPackage.url(forEntry: "images/a.png")).data == Data("inside".utf8))
+        for path in ["../secret.txt", "images/../../secret.txt", root.appending(path: "secret.txt").path] {
+            #expect(throws: (any Error).self, "\(path)") { try pages.resource(at: EPUBPackage.url(forEntry: path)) }
+        }
+        let encoded = try #require(URL(string: "\(EPUBPackage.scheme)://book/%2e%2e/secret.txt"))
+        #expect(throws: (any Error).self) { try pages.resource(at: encoded) }
+    }
+
+    /// Inline markup is set aside under private-use characters; the same characters in the text are
+    /// kept as they are, without hanging or crashing.
+    @Test(arguments: ["a \u{E000} b", "a \u{E000}999\u{E001} b", "`x` \u{E000}0\u{E001} b"])
+    func privateUseCharactersInTheText(_ line: String) throws {
+        let pages = MarkdownPages(text: "# One\n\n\(line)\n", directory: URL(filePath: "/tmp"))
+        let html = try String(decoding: pages.resource(at: EPUBPackage.url(forEntry: pages.spine[0])).data, as: UTF8.self)
+        #expect(TextRules.decodeEntities(html).contains(line.replacingOccurrences(of: "`x`", with: "<code>x</code>")))
+    }
 }

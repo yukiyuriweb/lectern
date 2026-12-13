@@ -46,7 +46,12 @@ public final class MarkdownPages: PageSource, @unchecked Sendable {
     public func resource(at url: URL) throws -> (data: Data, mimeType: String) {
         guard let path = EPUBPackage.entryPath(url) else { throw CocoaError(.fileReadNoSuchFile) }
         if let index = spine.firstIndex(of: path) { return (Data(html(index).utf8), "text/html") }
-        let file = directory.appending(path: path)
+        // Only files in the book's folder: a page may refer to ../ or an encoded %2e%2e/.
+        let root = directory.standardizedFileURL.resolvingSymlinksInPath()
+        let file = directory.appending(path: path).standardizedFileURL.resolvingSymlinksInPath()
+        guard file.path.hasPrefix(root.path.hasSuffix("/") ? root.path : root.path + "/") else {
+            throw CocoaError(.fileReadNoPermission)
+        }
         return (try Data(contentsOf: file), EPUBPackage.mimeType(forExtension: file.pathExtension))
     }
 
@@ -358,7 +363,11 @@ public final class MarkdownPages: PageSource, @unchecked Sendable {
 
         init(refs: [String: String]) { self.refs = refs }
 
-        func render(_ text: String) -> String { restore(renderKeepingSpans(text)) }
+        /// The characters that mark set-aside spans are written as entities when the text has them.
+        func render(_ text: String) -> String {
+            let text = text.replacingOccurrences(of: "\u{E000}", with: "&#xE000;").replacingOccurrences(of: "\u{E001}", with: "&#xE001;")
+            return restore(renderKeepingSpans(text))
+        }
 
         private func renderKeepingSpans(_ text: String) -> String {
             var s = text
@@ -397,11 +406,15 @@ public final class MarkdownPages: PageSource, @unchecked Sendable {
         }
 
         private func restore(_ text: String) -> String {
+            // Spans can hold spans (a link's text), so restore until nothing changes.
             var s = text
-            while s.contains("\u{E000}") {
-                s = sub(s, "\u{E000}([0-9]+)\u{E001}") { self.spans[Int($0[1]!)!] }
+            while true {
+                let restored = sub(s, "\u{E000}([0-9]+)\u{E001}") { m in
+                    Int(m[1]!).flatMap { self.spans.indices.contains($0) ? self.spans[$0] : nil } ?? m[0]!
+                }
+                if restored == s { return s }
+                s = restored
             }
-            return s
         }
 
         private func sub(_ text: String, _ pattern: String, _ transform: ([String?]) -> String) -> String {
