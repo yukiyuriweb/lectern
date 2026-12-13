@@ -60,12 +60,12 @@ struct ContentView: View {
             library.add(urls)
             return true
         }
-        .alert(library.error?.title ?? "", isPresented: Binding(
-            get: { library.error != nil }, set: { if !$0 { library.error = nil } }
+        .alert(shownError?.title ?? "", isPresented: Binding(
+            get: { shownError != nil }, set: { if !$0 { dismissError() } }
         )) {
-            Button("OK") { library.error = nil }
+            Button("OK") { dismissError() }
         } message: {
-            Text(library.error?.message ?? "")
+            Text(shownError?.message ?? "")
         }
         .task {
             PlayPauseKeys.install(player)
@@ -75,6 +75,13 @@ struct ContentView: View {
                 selection = [item.id]
             }
         }
+    }
+
+    /// Files that couldn't be added first, then a book that couldn't be opened or read aloud.
+    private var shownError: AppError? { library.error ?? player.error }
+
+    private func dismissError() {
+        if library.error != nil { library.error = nil } else { player.error = nil }
     }
 }
 
