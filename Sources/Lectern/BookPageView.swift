@@ -289,6 +289,8 @@ struct BookWebView: NSViewRepresentable {
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
             spineIndex = webView.url.flatMap(EPUBPackage.entryPath).flatMap(package.spine.firstIndex(of:))
             loaded = false
+            // A right-click on the previous document doesn't say where to read in this one.
+            contextText = ""
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
