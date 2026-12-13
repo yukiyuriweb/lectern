@@ -116,9 +116,17 @@ struct SettingsView: View {
                     LabeledContent {
                         Menu("Folder Actions", systemImage: "ellipsis.circle") {
                             Button("Rescan") { library.rescan(folder) }
-                            Button("Show in Finder") { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: folder.path) }
+                            Button("Show in Finder") {
+                                // The bookmark follows the folder if it was moved since the last scan.
+                                let path = Importer.resolve(folder)?.path ?? folder.path
+                                NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: path)
+                            }
                             Divider()
-                            Button("Remove Folder", role: .destructive) { library.removeFolder(folder.id) }
+                            Button("Remove Folder", role: .destructive) {
+                                // The open book goes with its folder, as when removing books from the list.
+                                if player.item?.folderID == folder.id { player.close() }
+                                library.removeFolder(folder.id)
+                            }
                         }
                         .labelStyle(.iconOnly)
                         .menuStyle(.button)
@@ -148,6 +156,8 @@ struct SettingsView: View {
             Text(error?.message ?? "")
         }
         .frame(width: 480)
+        // As tall as its content, up to the screen's height; beyond that the form scrolls.
+        .frame(maxHeight: (NSScreen.main?.visibleFrame.height ?? 800) - 100)
         .fixedSize(horizontal: false, vertical: true)
     }
 
