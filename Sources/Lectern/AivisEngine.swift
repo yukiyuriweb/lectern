@@ -105,13 +105,13 @@ final class AivisEngine {
             state = .notInstalled
             throw EngineError.notInstalled
         }
+        // stop() may have cancelled this before it got to run: don't start an engine nobody will stop.
+        try Task.checkCancellation()
         state = .starting
         try? FileManager.default.createDirectory(at: Storage.caches, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: Self.logURL.path, contents: nil)
         let log = try? FileHandle(forWritingTo: Self.logURL)
 
-        // stop() may have cancelled this before it got to run: don't start an engine nobody will stop.
-        try Task.checkCancellation()
         let p = Process()
         p.executableURL = executable
         // --disable_sentry: the engine would otherwise send its error reports over the network.

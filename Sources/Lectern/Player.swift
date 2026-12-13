@@ -224,8 +224,12 @@ final class Player {
     /// Reads the current sentence from its start. With `announcing`, first says that code or a table
     /// was skipped, if the settings ask for that and there is one just before it.
     private func speakCurrent(announcing: Bool = false, delay: TimeInterval = 0) {
-        stopSynthesizer()
-        guard let text = currentSentence else { return }
+        // Not stopSynthesizer(): that would also cancel the synthesis of the sentences AivisSpeech
+        // prepared ahead. speak() replaces what is being spoken.
+        guard let text = currentSentence else {
+            stopSynthesizer()
+            return
+        }
         let defaults = UserDefaults.standard
         if announcing, defaults.bool(forKey: Setting.announceSkipped), let kind = skippedBefore[sentence] {
             speak(announcement(for: kind), isAnnouncement: true, delay: delay)
@@ -238,6 +242,8 @@ final class Player {
         let language = content?.language ?? "en"
         let voice = VoiceChoice.current(language: language)
         let next: SpeechOutput = if case .aivis = voice { aivis } else { system }
+        // The other output stops; `next` replaces its own sentence and keeps what it prepared ahead.
+        (next === aivis ? system as SpeechOutput : aivis).stop()
         token += 1
         speakingToken = token
         speakingAnnouncement = isAnnouncement
