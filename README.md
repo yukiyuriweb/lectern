@@ -2,7 +2,7 @@
 
 A native macOS app that reads your own ebooks and documents aloud, like an audiobook, with the voices built into macOS.
 
-Add EPUB, Markdown and plain text files, press play, and Lectern reads them one sentence at a time while the reader follows along. Everything happens on your Mac: there is no account, no network access and no cost.
+Add EPUB, Markdown and plain text files, press play, and Lectern reads them one sentence at a time while the reader follows along. Everything happens on your Mac: there is no account and no cost, and nothing is sent over the network (the optional AivisSpeech voices are downloaded once when you install them).
 
 - A library with covers, progress and estimated time left; filter by unread, reading and finished, and search by title or author
 - Add files by dragging them in or with File > Add Books; add a folder and Lectern picks up new books in it each time it opens (manage folders in Settings)
@@ -11,7 +11,8 @@ Add EPUB, Markdown and plain text files, press play, and Lectern reads them one 
 - Plain text in UTF-8 or Shift_JIS, including Aozora Bunko files with their ruby and notes removed
 - The sentence being read is highlighted in the cover's colour and kept in view; click any sentence to read from there
 - Speed from 0.5× to 2.5×, previous and next sentence, previous and next chapter, a pause between chapters
-- Choose the Japanese and English voices, including Enhanced and Premium ones
+- Choose the Japanese and English voices, including Enhanced and Premium ones, and hear a sample when you pick one
+- Optionally, natural Japanese voices from AivisSpeech, installed from Settings and run only while you listen
 - Resumes where you left off, bookmarks with notes, and a sleep timer (15, 30 or 60 minutes, or the end of the chapter)
 - Shows in Control Center's Now Playing, and works with the keyboard's media keys and AirPods
 - Written in Swift and SwiftUI with Liquid Glass — no Electron, no dependencies
@@ -52,7 +53,38 @@ git clone https://github.com/yukiyuriweb/lectern.git Lectern && cd Lectern && ./
 
 Speech has no timeline, so skipping moves by sentence rather than by seconds, and times left are estimates from the length of the text.
 
-More voices can be added in System Settings > Accessibility > Read & Speak > System Voice > Manage Voices; choose them in Lectern's Settings.
+## Better voices
+
+Lectern uses the voices installed in macOS. Out of the box these are usually the compact versions, which sound robotic. The Enhanced and Premium versions are free downloads and sound much more natural:
+
+1. Open System Settings > Accessibility > Read & Speak (Spoken Content before macOS 26).
+2. Open the System Voice pop-up menu and choose Manage Voices… at the bottom.
+3. Choose a language on the left, e.g. Japanese or English.
+4. Click the download button next to a voice marked Enhanced or Premium, e.g. Kyoko (Premium) or Otoya (Premium) for Japanese, Ava (Premium) or Zoe (Premium) for English. Premium voices are a few hundred megabytes each.
+
+You don't need to change the System Voice itself. Open Lectern > Settings and choose the new voice for Japanese or English; Lectern reads a sample when you pick one, and the speaker button plays it again.
+
+Siri voices can't be used by other apps, so they don't appear in the list.
+
+## AivisSpeech voices (optional, Japanese)
+
+Lectern can also read Japanese with [AivisSpeech](https://aivis-project.com/), a free speech engine whose voices sound more natural than the macOS ones. It is large: about 900 MB for the engine and about 1.3 GB for the models it downloads, and it uses 1.5 GB or more of memory while running. Lectern only runs it while you listen: it starts the engine when a sentence needs an AivisSpeech voice, and stops it three minutes after reading pauses and when Lectern quits.
+
+To install it, open Lectern > Settings and click Install AivisSpeech… under AivisSpeech. Lectern downloads AivisSpeech Engine 1.3.1 for Apple Silicon from [its GitHub releases](https://github.com/Aivis-Project/AivisSpeech-Engine/releases) (about 210 MB), checks it against the release's SHA-256, and unpacks it into `~/Library/Application Support/Lectern/AivisSpeech-Engine`. This download and the engine's first start are the only times Lectern uses the network. If the AivisSpeech app is installed in Applications instead, Lectern uses the engine inside it.
+
+The engine then starts for the first time, which takes a few minutes: it downloads two default voices and a language model (about 1.3 GB) and then works offline. Lectern starts it with `--disable_sentry`, so it doesn't send error reports. The AivisSpeech voices appear in the Japanese voice menu.
+
+To add a voice, download an `.aivmx` model (e.g. from [AivisHub](https://hub.aivis-project.com/)), put it in `~/Library/Application Support/AivisSpeech-Engine/Models` (Settings > AivisSpeech > Models > Show in Finder) and click Reload Voices. Each voice has its own license; check it on the model's page.
+
+Synthesis runs on the CPU at a little faster than real time, so Lectern prepares the next two sentences while one is playing. AivisSpeech's speed range is 0.5× to 2.0×; faster settings play at 2.0×.
+
+To remove AivisSpeech, click Uninstall AivisSpeech… in the same place. It deletes the engine, its voices and models (`~/Library/Application Support/AivisSpeech-Engine`, kept if the AivisSpeech app is installed, since the app uses it too) and its log, and Japanese is read with the macOS voice again. By hand:
+
+```sh
+osascript -e 'quit app "Lectern"'
+rm -rf ~/Library/Application\ Support/Lectern/AivisSpeech-Engine ~/Library/Application\ Support/AivisSpeech-Engine
+rm -f ~/Library/Caches/Lectern/aivisspeech-engine.log
+```
 
 ## Your data
 
@@ -72,12 +104,14 @@ Lectern never changes your files. Removing a book from the library keeps its pro
 osascript -e 'quit app "Lectern"'; rm -rf ~/Applications/Lectern.app
 ```
 
-To also remove your library and progress:
+To also remove your library and progress (and Lectern's copy of AivisSpeech Engine):
 
 ```sh
 rm -rf ~/Library/Application\ Support/Lectern ~/Library/Caches/Lectern
 defaults delete local.lectern
 ```
+
+If you installed AivisSpeech from Lectern, also remove its voices and models with `rm -rf ~/Library/Application\ Support/AivisSpeech-Engine` (unless the AivisSpeech app uses them).
 
 ## App icon
 

@@ -60,12 +60,12 @@ struct ContentView: View {
             library.add(urls)
             return true
         }
-        .alert("Some Files Couldn't Be Added", isPresented: Binding(
-            get: { library.errorMessage != nil }, set: { if !$0 { library.errorMessage = nil } }
+        .alert(library.error?.title ?? "", isPresented: Binding(
+            get: { library.error != nil }, set: { if !$0 { library.error = nil } }
         )) {
-            Button("OK") { library.errorMessage = nil }
+            Button("OK") { library.error = nil }
         } message: {
-            Text(library.errorMessage ?? "")
+            Text(library.error?.message ?? "")
         }
         .task {
             SpaceKey.install(player)

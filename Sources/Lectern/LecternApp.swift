@@ -27,6 +27,7 @@ struct LecternApp: App {
         Settings {
             SettingsView()
                 .environment(library)
+                .environment(player)
         }
     }
 }
@@ -37,6 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func application(_ application: NSApplication, open urls: [URL]) {
         Self.library?.add(urls)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        AivisEngine.shared.stop()
     }
 }
 

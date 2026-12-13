@@ -23,7 +23,8 @@ struct ReaderView: View {
             }
         }
         .navigationTitle(player.item?.title ?? String(localized: "Lectern"))
-        .navigationSubtitle(player.chapterTitle ?? "")
+        .navigationSubtitle(AivisEngine.shared.state == .starting && player.isPlaying
+            ? String(localized: "Starting AivisSpeech…") : player.chapterTitle ?? "")
         .toolbar { PlayerToolbar(showInspector: $showInspector) }
         .inspector(isPresented: $showInspector) {
             InspectorView()

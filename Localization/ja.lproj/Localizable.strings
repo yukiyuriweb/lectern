@@ -48,7 +48,7 @@
 "Yesterday" = "昨日";
 "Some Files Couldn't Be Added" = "追加できなかったファイルがあります";
 "OK" = "OK";
-"Couldn't open “%@”: %@" = "“%1$@”を開けませんでした: %2$@";
+"Couldn't Open “%@”" = "“%@”を開けませんでした";
 
 /* Reader */
 "No Book Open" = "ブックが開かれていません";
@@ -103,3 +103,42 @@
 "Lectern reads EPUB, Markdown and plain text files." = "Lectern で読めるのは EPUB、Markdown、テキストファイルです。";
 "The file's text encoding isn't supported." = "ファイルの文字コードに対応していません。";
 "The file has no text to read." = "ファイルに読み上げるテキストがありません。";
+"Play Sample" = "サンプルを再生";
+
+/* AivisSpeech */
+"AivisSpeech" = "AivisSpeech";
+"Engine" = "エンジン";
+"Stopped" = "停止中";
+"Starting…" = "起動中…";
+"Running" = "動作中";
+"Load Voices" = "音声を読み込む";
+"Reload Voices" = "音声を読み込み直す";
+"Models" = "モデル";
+"Starting AivisSpeech…" = "AivisSpeech を起動中…";
+"Couldn't Read Aloud" = "読み上げられませんでした";
+"Couldn't Load Voices" = "声を読み込めませんでした";
+"Couldn't Play the Sample" = "サンプルを再生できませんでした";
+"The audio couldn't be played." = "音声を再生できませんでした。";
+"AivisSpeech Engine isn't installed." = "AivisSpeech Engine がインストールされていません。";
+"AivisSpeech Engine quit while starting." = "AivisSpeech Engine が起動中に終了しました。";
+"AivisSpeech Engine didn't start in time." = "AivisSpeech Engine が時間内に起動しませんでした。";
+"AivisSpeech Engine returned an error (%lld)." = "AivisSpeech Engine がエラーを返しました（%lld）。";
+"Lectern starts AivisSpeech Engine when a Japanese AivisSpeech voice is needed and stops it a few minutes after reading pauses. To add voices, put .aivmx models in the Models folder and reload." = "日本語を AivisSpeech の音声で読むときに AivisSpeech Engine を起動し、読み上げを止めて数分たつと終了します。音声を追加するには、.aivmx のモデルを「モデル」フォルダに入れて読み込み直してください。";
+"AivisSpeech is a free speech engine with natural Japanese voices. Lectern downloads it from GitHub and runs it only while reading." = "AivisSpeech は、自然な日本語の音声を持つ無料の音声合成エンジンです。Lectern が GitHub からダウンロードし、読み上げ中だけ動かします。";
+"Install" = "インストール";
+"Install AivisSpeech…" = "AivisSpeech をインストール…";
+"Remove" = "削除";
+"Uninstall AivisSpeech…" = "AivisSpeech をアンインストール…";
+"Uninstall" = "アンインストール";
+"Download and Install" = "ダウンロードしてインストール";
+"Downloading AivisSpeech Engine…" = "AivisSpeech Engine をダウンロード中…";
+"Installing…" = "インストール中…";
+"The first start downloads about 1.3 GB of voices and models and can take a few minutes." = "初回の起動では音声とモデル（約 1.3 GB）をダウンロードするため、数分かかります。";
+"Install AivisSpeech Engine?" = "AivisSpeech Engine をインストールしますか？";
+"Lectern downloads AivisSpeech Engine %@ from GitHub (about 210 MB, 900 MB once installed). Its first start downloads about 1.3 GB of voices and models. While reading, it uses 1.5 GB or more of memory." = "AivisSpeech Engine %@ を GitHub からダウンロードします（約 210 MB、インストール後は 900 MB）。初回の起動で、音声とモデル（約 1.3 GB）をダウンロードします。読み上げ中は 1.5 GB 以上のメモリを使います。";
+"Uninstall AivisSpeech Engine?" = "AivisSpeech Engine をアンインストールしますか？";
+"Lectern's copy of the engine is deleted. The voices and models are kept, because the AivisSpeech app uses them." = "Lectern が入れたエンジンを削除します。音声とモデルは AivisSpeech アプリが使うため残します。";
+"The engine, its voices and models, including ones you added, are deleted. Japanese is read with the macOS voice again." = "エンジンと、追加したものを含むすべての音声とモデルを削除します。日本語は macOS の音声で読むように戻ります。";
+"The download failed (%lld)." = "ダウンロードに失敗しました（%lld）。";
+"The download is damaged or isn't the expected file." = "ダウンロードしたファイルが壊れているか、想定したファイルではありません。";
+"The download couldn't be unpacked." = "ダウンロードしたファイルを展開できませんでした。";
