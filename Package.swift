@@ -1,9 +1,9 @@
-// swift-tools-version:6.2
+// swift-tools-version:6.4
 import PackageDescription
 
 let package = Package(
     name: "Lectern",
-    platforms: [.macOS(.v26)],
+    platforms: [.macOS(.v27)],
     targets: [
         // Parsing and text cleanup, kept free of UI so the rules can be tested against the shared fixtures.
         .target(name: "LecternCore", path: "Sources/LecternCore"),

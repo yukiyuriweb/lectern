@@ -17,14 +17,14 @@ if [[ "$(uname -m)" != "arm64" ]]; then
 fi
 
 major=$(sw_vers -productVersion | cut -d. -f1)
-if (( major < 26 )); then
-  echo "Lectern needs macOS 26 or later (this Mac runs $(sw_vers -productVersion))." >&2
+if (( major < 27 )); then
+  echo "Lectern needs macOS 27 or later (this Mac runs $(sw_vers -productVersion))." >&2
   exit 1
 fi
 
 if ! xcode-select -p >/dev/null 2>&1 || ! xcrun --find swift >/dev/null 2>&1; then
-  echo "Swift was not found. Install the Xcode Command Line Tools first:" >&2
-  echo "  xcode-select --install" >&2
+  echo "Swift was not found. Install Xcode from the App Store first, then select it:" >&2
+  echo "  sudo xcode-select -s /Applications/Xcode.app/Contents/Developer" >&2
   exit 1
 fi
 

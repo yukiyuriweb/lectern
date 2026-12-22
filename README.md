@@ -31,7 +31,7 @@ curl -fsSL https://raw.githubusercontent.com/yukiyuriweb/lectern/main/install.sh
 This downloads the source, builds it on your Mac, installs it to `~/Applications/Lectern.app` and launches it.
 Run the same line again to update.
 
-Requires macOS 26 or later on Apple Silicon and the Xcode Command Line Tools (`xcode-select --install`).
+Requires macOS 27 or later on Apple Silicon and Xcode 27 or later.
 
 ## Build manually
 
