@@ -39,6 +39,7 @@ final class Player {
 
     @ObservationIgnored private let system = SystemSpeechOutput()
     @ObservationIgnored private let aivis = AivisSpeechOutput()
+    @ObservationIgnored private let edge = EdgeSpeechOutput()
     /// The output speaking the current sentence, and the token identifying it.
     @ObservationIgnored private var output: SpeechOutput?
     @ObservationIgnored private var token = 0
@@ -51,7 +52,7 @@ final class Player {
 
     init(library: Library) {
         self.library = library
-        for output in [system, aivis] as [SpeechOutput] {
+        for output in [system, aivis, edge] as [SpeechOutput] {
             output.onFinish = { [weak self] token in self?.finished(token) }
             output.onError = { [weak self] error in self?.failed(error) }
         }
@@ -246,14 +247,20 @@ final class Player {
     private func speak(_ text: String, isAnnouncement: Bool, delay: TimeInterval) {
         let language = content?.language ?? "en"
         let voice = VoiceChoice.current(language: language)
-        let next: SpeechOutput = if case .aivis = voice { aivis } else { system }
-        // The other output stops; `next` replaces its own sentence and keeps what it prepared ahead.
-        (next === aivis ? system as SpeechOutput : aivis).stop()
+        let next: SpeechOutput = switch voice {
+        case .aivis: aivis
+        case .edge: edge
+        case .system: system
+        }
+        // The other outputs stop; `next` replaces its own sentence and keeps what it prepared ahead.
+        for other in [system, aivis, edge] as [SpeechOutput] where other !== next {
+            other.stop()
+        }
         token += 1
         speakingToken = token
         speakingAnnouncement = isAnnouncement
         output = next
-        // The sentences likely to follow, so AivisSpeech can synthesize them while this one plays.
+        // The sentences likely to follow, so AivisSpeech and Edge TTS can synthesize them while this one plays.
         let start = isAnnouncement ? sentence : sentence + 1
         let upcoming = Array(sentences[min(start, sentences.count)..<min(start + 2, sentences.count)])
         next.speak(text, token: token, language: language, voice: voice, speed: speed, delay: delay, upcoming: upcoming)
@@ -269,6 +276,7 @@ final class Player {
         speakingToken = nil
         system.stop()
         aivis.stop()
+        edge.stop()
     }
 
     private func failed(_ error: Error) {
