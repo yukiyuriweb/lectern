@@ -139,6 +139,7 @@
 "The download failed (%lld)." = "ダウンロードに失敗しました（%lld）。";
 "The download is damaged or isn't the expected file." = "ダウンロードしたファイルが壊れているか、想定したファイルではありません。";
 "The download couldn't be unpacked." = "ダウンロードしたファイルを展開できませんでした。";
+"AivisHub has no usable file for a default voice." = "AivisHub に、既定の音声の使えるファイルがありません。";
 
 /* Quick Look preview */
 "Continue reading in Lectern." = "続きは Lectern で読めます。";
