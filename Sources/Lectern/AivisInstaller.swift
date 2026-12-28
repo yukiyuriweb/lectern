@@ -32,13 +32,14 @@ extension AivisEngine {
     ]
 
     enum InstallError: LocalizedError {
-        case download(Int), checksum, unpack
+        case download(Int), checksum, unpack, voiceUnavailable
 
         var errorDescription: String? {
             switch self {
             case .download(let status): String(localized: "The download failed (\(status)).")
             case .checksum: String(localized: "The download is damaged or isn't the expected file.")
             case .unpack: String(localized: "The download couldn't be unpacked.")
+            case .voiceUnavailable: String(localized: "AivisHub has no usable file for a default voice.")
             }
         }
     }
@@ -108,8 +109,16 @@ extension AivisEngine {
         for id in Self.defaultVoices { files.append(try await Self.downloadVoice(id, to: work)) }
         try Task.checkCancellation()
         try fm.createDirectory(at: Self.modelsURL, withIntermediateDirectories: true)
-        for file in files {
-            try fm.moveItem(at: file, to: Self.modelsURL.appending(path: file.lastPathComponent))
+        var installed: [URL] = []
+        do {
+            for file in files {
+                let destination = Self.modelsURL.appending(path: file.lastPathComponent)
+                try fm.moveItem(at: file, to: destination)
+                installed.append(destination)
+            }
+        } catch {
+            for file in installed { try? fm.removeItem(at: file) }
+            throw error
         }
     }
 
@@ -131,7 +140,7 @@ extension AivisEngine {
         let newest = try JSONDecoder().decode(Model.self, from: data).model_files
             .filter { $0.model_type == "AIVMX" }
             .max { $0.version.compare($1.version, options: .numeric) == .orderedAscending }
-        guard let newest else { throw InstallError.checksum }
+        guard let newest else { throw InstallError.voiceUnavailable }
 
         let url = page.appending(path: "download").appending(queryItems: [URLQueryItem(name: "model_type", value: "AIVMX")])
         let (temporary, response) = try await URLSession.shared.download(from: url)
@@ -191,7 +200,7 @@ extension AivisEngine {
         var hasher = SHA256()
         while let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
         let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
-        guard digest == sha256 else { throw InstallError.checksum }
+        guard digest == sha256.lowercased() else { throw InstallError.checksum }
     }
 
     /// macOS's tar (libarchive) reads 7z archives.
