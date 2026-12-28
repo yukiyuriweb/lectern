@@ -108,6 +108,12 @@ final class AivisEngine {
         // stop() may have cancelled this before it got to run: don't start an engine nobody will stop.
         try Task.checkCancellation()
         state = .starting
+        do {
+            try await installDefaultVoices()
+        } catch {
+            state = .stopped
+            throw error
+        }
         try? FileManager.default.createDirectory(at: Storage.caches, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: Self.logURL.path, contents: nil)
         let log = try? FileHandle(forWritingTo: Self.logURL)
@@ -116,6 +122,7 @@ final class AivisEngine {
         p.executableURL = executable
         // --disable_sentry: the engine would otherwise send its error reports over the network.
         p.arguments = ["--host", "127.0.0.1", "--port", "10101", "--disable_sentry"]
+        p.environment = ProcessInfo.processInfo.environment.merging(Self.offlineEnvironment) { $1 }
         p.standardOutput = log ?? FileHandle.nullDevice
         p.standardError = log ?? FileHandle.nullDevice
         p.terminationHandler = { [weak self] ended in
@@ -132,7 +139,7 @@ final class AivisEngine {
         UserDefaults.standard.set(Int(p.processIdentifier), forKey: Self.pidKey)
 
         do {
-            // The first start downloads about 900 MB of models, so allow a long time.
+            // The first start downloads a language model of about 800 MB, so allow a long time.
             let deadline = ContinuousClock.now + .seconds(900)
             while ContinuousClock.now < deadline {
                 if !p.isRunning {

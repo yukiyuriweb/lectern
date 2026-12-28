@@ -19,6 +19,18 @@ extension AivisEngine {
     static let downloadURL = URL(string: "https://github.com/Aivis-Project/AivisSpeech-Engine/releases/download/1.3.1/AivisSpeech-Engine-macOS-arm64-1.3.1.7z.001")!
     nonisolated static let downloadSHA256 = "467d0414defed2ddc3896f6ddb07f07420299a7e93edb2653ad20573cb36fb96"
 
+    /// The voices Lectern downloads from AivisHub when there are none yet: 水巻咲 and 七日週.
+    static let defaultVoices = ["55696911-05cb-4cd2-bdb9-dbc8bfe6e5c7", "baa6d55a-d751-49b8-bafb-b3a6555a100c"]
+    nonisolated private static let hubURL = URL(string: "https://api.aivis-project.com/v1/aivm-models")!
+
+    /// Keeps the engine away from AivisHub. On every start it would otherwise download its own two
+    /// default voices if they are missing, and there is no option to turn that off. The proxy is a
+    /// port nothing listens on; only Hugging Face, where the language model comes from, bypasses it.
+    static let offlineEnvironment = [
+        "HTTPS_PROXY": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9",
+        "NO_PROXY": "huggingface.co,hf.co", "no_proxy": "huggingface.co,hf.co",
+    ]
+
     enum InstallError: LocalizedError {
         case download(Int), checksum, unpack
 
@@ -57,7 +69,7 @@ extension AivisEngine {
             installState = .extracting
             let unpacked = work.appending(path: "unpacked", directoryHint: .isDirectory)
             try await Task.detached {
-                try Self.verify(archive)
+                try Self.verify(archive, sha256: Self.downloadSHA256)
                 try Self.unpack(archive, into: unpacked)
             }.value
             let engine = unpacked.appending(path: "macOS-arm64", directoryHint: .isDirectory)
@@ -67,7 +79,7 @@ extension AivisEngine {
             try FileManager.default.moveItem(at: engine, to: Self.installURL)
             refreshInstalledState()
 
-            // The first start downloads the default voices and a language model (about 1.3 GB).
+            // The first start downloads the default voices and a language model (about 1.3 GB in all).
             installState = .firstStart
             try await ensureRunning()
             try await refreshSpeakers()
@@ -80,6 +92,55 @@ extension AivisEngine {
             installState = .failed(error.localizedDescription)
             refreshInstalledState()
         }
+    }
+
+    /// Downloads the default voices if the Models folder has no voice. Both are in place or neither
+    /// is, so a failed download is tried again on the next start.
+    func installDefaultVoices() async throws {
+        let fm = FileManager.default
+        let existing = (try? fm.contentsOfDirectory(at: Self.modelsURL, includingPropertiesForKeys: nil)) ?? []
+        guard !existing.contains(where: { $0.pathExtension == "aivmx" }) else { return }
+        let work = Storage.caches.appending(path: "aivis-voices-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: work) }
+
+        var files: [URL] = []
+        for id in Self.defaultVoices { files.append(try await Self.downloadVoice(id, to: work)) }
+        try Task.checkCancellation()
+        try fm.createDirectory(at: Self.modelsURL, withIntermediateDirectories: true)
+        for file in files {
+            try fm.moveItem(at: file, to: Self.modelsURL.appending(path: file.lastPathComponent))
+        }
+    }
+
+    /// Downloads a voice's current model and checks it against the SHA-256 AivisHub lists for it.
+    nonisolated private static func downloadVoice(_ id: String, to directory: URL) async throws -> URL {
+        struct Model: Decodable {
+            struct File: Decodable {
+                var model_type: String
+                var version: String
+                var checksum: String
+            }
+            var model_files: [File]
+        }
+        let page = hubURL.appending(path: id)
+        let (data, pageResponse) = try await URLSession.shared.data(from: page)
+        let pageStatus = (pageResponse as? HTTPURLResponse)?.statusCode ?? 0
+        guard pageStatus == 200 else { throw InstallError.download(pageStatus) }
+        // The download is always the newest version, so compare with that one.
+        let newest = try JSONDecoder().decode(Model.self, from: data).model_files
+            .filter { $0.model_type == "AIVMX" }
+            .max { $0.version.compare($1.version, options: .numeric) == .orderedAscending }
+        guard let newest else { throw InstallError.checksum }
+
+        let url = page.appending(path: "download").appending(queryItems: [URLQueryItem(name: "model_type", value: "AIVMX")])
+        let (temporary, response) = try await URLSession.shared.download(from: url)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw InstallError.download(status) }
+        let file = directory.appending(path: "\(id).aivmx")
+        try FileManager.default.moveItem(at: temporary, to: file)
+        try await Task.detached { try verify(file, sha256: newest.checksum) }.value
+        return file
     }
 
     /// Stops the engine and deletes Lectern's copy, the engine's data (unless the AivisSpeech app
@@ -124,13 +185,13 @@ extension AivisEngine {
         return archive
     }
 
-    nonisolated private static func verify(_ archive: URL) throws {
+    nonisolated private static func verify(_ archive: URL, sha256: String) throws {
         let handle = try FileHandle(forReadingFrom: archive)
         defer { try? handle.close() }
         var hasher = SHA256()
         while let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
         let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
-        guard digest == downloadSHA256 else { throw InstallError.checksum }
+        guard digest == sha256 else { throw InstallError.checksum }
     }
 
     /// macOS's tar (libarchive) reads 7z archives.
