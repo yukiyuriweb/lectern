@@ -141,6 +141,13 @@
 "The download couldn't be unpacked." = "ダウンロードしたファイルを展開できませんでした。";
 "AivisHub has no usable file for a default voice." = "AivisHub に、既定の音声の使えるファイルがありません。";
 
+/* Edge TTS */
+"Edge TTS" = "Edge TTS";
+"edge-tts isn't installed." = "edge-tts がインストールされていません。";
+"edge-tts returned an error (%d)." = "edge-tts がエラーを返しました（%d）。";
+"edge-tts failed: %@" = "edge-tts でエラーが発生しました: %@";
+"edge-tts didn't produce any audio." = "edge-tts から音声が生成されませんでした。";
+
 /* Quick Look preview */
 "Continue reading in Lectern." = "続きは Lectern で読めます。";
 

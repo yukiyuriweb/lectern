@@ -163,11 +163,12 @@ struct SettingsView: View {
 
     private func voicePicker(_ title: LocalizedStringKey, language: String, selection: Binding<String>) -> some View {
         let voices = Voices.available(language: language)
+        let edgeVoices = EdgeTTS.isInstalled ? EdgeVoice.available(language: language) : []
         return LabeledContent(title) {
             Picker(title, selection: selection) {
                 Text("System Voice").tag("")
                 if !selection.wrappedValue.isEmpty, !voices.contains(where: { $0.identifier == selection.wrappedValue }),
-                   !isAivisVoice(selection.wrappedValue) {
+                   !isAivisVoice(selection.wrappedValue), !isEdgeVoice(selection.wrappedValue) {
                     // The chosen voice was removed: reading falls back to the system voice.
                     Text("Not Installed").tag(selection.wrappedValue)
                 }
@@ -181,6 +182,13 @@ struct SettingsView: View {
                             ForEach(speaker.styles, id: \.id) { style in
                                 Text(engine.name(ofStyle: style.id) ?? speaker.name).tag(VoiceChoice.aivisPrefix + String(style.id))
                             }
+                        }
+                    }
+                }
+                if !edgeVoices.isEmpty {
+                    Section("Edge TTS") {
+                        ForEach(edgeVoices) { voice in
+                            Text(voice.name).tag(VoiceChoice.edgePrefix + voice.id)
                         }
                     }
                 }
@@ -205,6 +213,12 @@ struct SettingsView: View {
     private func isAivisVoice(_ value: String) -> Bool {
         guard value.hasPrefix(VoiceChoice.aivisPrefix), let id = Int(value.dropFirst(VoiceChoice.aivisPrefix.count)) else { return false }
         return engine.name(ofStyle: id) != nil
+    }
+
+    private func isEdgeVoice(_ value: String) -> Bool {
+        guard value.hasPrefix(VoiceChoice.edgePrefix), EdgeTTS.isInstalled else { return false }
+        let id = String(value.dropFirst(VoiceChoice.edgePrefix.count))
+        return EdgeVoice.name(of: id) != nil
     }
 
     /// Starts the engine to read its list of voices, then lets it stop again when idle.

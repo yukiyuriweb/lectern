@@ -84,6 +84,7 @@ enum Voices {
 enum VoicePreview {
     private static let system = SystemSpeechOutput()
     private static let aivis = AivisSpeechOutput()
+    private static let edge = EdgeSpeechOutput()
 
     /// `onError` is called if the sample can't be spoken, e.g. when the engine fails to start.
     static func play(language: String, speed: Double, onError: @escaping (Error) -> Void) {
@@ -94,11 +95,16 @@ enum VoicePreview {
         switch choice {
         case .system(let id): name = Voices.voice(identifier: id, language: language)?.name ?? ""
         case .aivis(let style): name = AivisEngine.shared.name(ofStyle: style) ?? "AivisSpeech"
+        case .edge(let id): name = EdgeVoice.name(of: id) ?? "Edge TTS"
         }
         let text = language == "ja"
             ? "こんにちは。\(name)の声で、ブックを読み上げます。"
             : "Hello. This is \(name), and I'll read your books aloud."
-        let output: SpeechOutput = if case .aivis = choice { aivis } else { system }
+        let output: SpeechOutput = switch choice {
+        case .aivis: aivis
+        case .edge: edge
+        case .system: system
+        }
         output.onFinish = { _ in AivisEngine.shared.scheduleIdleStop() }
         output.onError = { error in
             AivisEngine.shared.scheduleIdleStop()
@@ -110,5 +116,6 @@ enum VoicePreview {
     static func stop() {
         system.stop()
         aivis.stop()
+        edge.stop()
     }
 }
